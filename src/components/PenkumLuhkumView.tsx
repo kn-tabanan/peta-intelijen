@@ -8,11 +8,47 @@
  * - Form Tambah/Ubah Kegiatan Penkum & Luhkum
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Plus, Users, Calendar, MapPin, Image as ImageIcon, Trash2, Edit3, X, Eye } from 'lucide-react';
 import { PeneranganHukum, UserProfile } from '../types';
 import { KECAMATAN_TABANAN, KecamatanTabanan } from '../config/symbols.config';
-import { formatTanggalIndonesia, formatAngka } from '../utils/formatters';
+import { formatTanggalIndonesia, formatAngka, getImageUrlCandidates, normalizeImageUrl } from '../utils/formatters';
+
+interface DokumentasiImageProps {
+  url: string;
+  alt: string;
+  className?: string;
+}
+
+const DokumentasiImage: React.FC<DokumentasiImageProps> = ({ url, alt, className = '' }) => {
+  const candidates = getImageUrlCandidates(url);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    setAttempt(0);
+  }, [url]);
+
+  if (candidates.length === 0 || attempt >= candidates.length) {
+    return (
+      <div className="w-full h-full flex flex-col items-center justify-center bg-[#1A262D] text-slate-400 p-2 text-center gap-1">
+        <ImageIcon className="w-4 h-4 text-slate-500" />
+        <span className="text-[9px] leading-tight">
+          Gagal memuat foto (pastikan link publik)
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={candidates[attempt]}
+      alt={alt}
+      className={className}
+      referrerPolicy="no-referrer"
+      onError={() => setAttempt((prev) => prev + 1)}
+    />
+  );
+};
 
 interface PenkumLuhkumViewProps {
   penkumList: PeneranganHukum[];
@@ -80,7 +116,8 @@ export const PenkumLuhkumView: React.FC<PenkumLuhkumViewProps> = ({
 
   const handleAddFoto = () => {
     if (fotoUrlInput.trim()) {
-      setFotoList([...fotoList, { url: fotoUrlInput.trim(), keterangan: fotoKetInput.trim() || undefined }]);
+      const normalized = normalizeImageUrl(fotoUrlInput.trim());
+      setFotoList([...fotoList, { url: normalized, keterangan: fotoKetInput.trim() || undefined }]);
       setFotoUrlInput('');
       setFotoKetInput('');
     }
@@ -95,6 +132,9 @@ export const PenkumLuhkumView: React.FC<PenkumLuhkumViewProps> = ({
     if (!tempat || !temaInput) return;
 
     const temaArray = temaInput.split(';').map(t => t.trim()).filter(Boolean);
+    const finalFotoList = fotoUrlInput.trim()
+      ? [...fotoList, { url: normalizeImageUrl(fotoUrlInput.trim()), keterangan: fotoKetInput.trim() || undefined }]
+      : fotoList;
 
     onSavePenkum({
       id: editingItem?.id,
@@ -107,9 +147,11 @@ export const PenkumLuhkumView: React.FC<PenkumLuhkumViewProps> = ({
       kecamatan,
       jumlah_peserta: Number(jumlahPeserta) || 0,
       target: Number(target) || 1,
-      foto_urls: fotoList
+      foto_urls: finalFotoList
     });
 
+    setFotoUrlInput('');
+    setFotoKetInput('');
     setShowModal(false);
   };
 
@@ -284,11 +326,10 @@ export const PenkumLuhkumView: React.FC<PenkumLuhkumViewProps> = ({
                                   onClick={() => setViewingPhoto(foto)}
                                   className="relative aspect-video rounded overflow-hidden cursor-pointer border border-[#3E525E] hover:border-[#8DC21F] group/foto"
                                 >
-                                  <img
-                                    src={foto.url}
+                                  <DokumentasiImage
+                                    url={foto.url}
                                     alt={foto.keterangan || 'Dokumentasi Penkum'}
                                     className="w-full h-full object-cover transition-transform group-hover/foto:scale-105"
-                                    referrerPolicy="no-referrer"
                                   />
                                   <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/foto:opacity-100 flex items-center justify-center transition-opacity">
                                     <Eye className="w-4 h-4 text-white" />
@@ -339,11 +380,10 @@ export const PenkumLuhkumView: React.FC<PenkumLuhkumViewProps> = ({
               </button>
             </div>
             <div className="max-h-[70vh] flex items-center justify-center bg-black/60 p-2">
-              <img
-                src={viewingPhoto.url}
+              <DokumentasiImage
+                url={viewingPhoto.url}
                 alt={viewingPhoto.keterangan || 'Foto Dokumentasi'}
                 className="max-h-[65vh] max-w-full object-contain"
-                referrerPolicy="no-referrer"
               />
             </div>
             {viewingPhoto.keterangan && (
@@ -472,7 +512,7 @@ export const PenkumLuhkumView: React.FC<PenkumLuhkumViewProps> = ({
                 <div className="flex gap-2">
                   <input
                     type="text"
-                    placeholder="URL foto dokumentasi (https://...)..."
+                    placeholder="URL foto atau link Google Drive (https://drive.google.com/file/d/...)"
                     value={fotoUrlInput}
                     onChange={(e) => setFotoUrlInput(e.target.value)}
                     className="flex-1 bg-[#2B3A42] border border-[#3E525E] p-2 rounded text-slate-100 text-xs"
@@ -492,12 +532,17 @@ export const PenkumLuhkumView: React.FC<PenkumLuhkumViewProps> = ({
                     Tambah
                   </button>
                 </div>
+                <p className="text-[10.5px] text-slate-400">
+                  Mendukung URL gambar langsung maupun link Google Drive (pastikan akses share disetel ke &ldquo;Siapa saja yang memiliki link&rdquo;).
+                </p>
 
                 {fotoList.length > 0 && (
                   <div className="grid grid-cols-3 gap-2 mt-2">
                     {fotoList.map((f, i) => (
                       <div key={i} className="relative rounded border border-[#3E525E] p-1 bg-[#1A262D]">
-                        <img src={f.url} alt="Pratinjau" className="h-16 w-full object-cover rounded" />
+                        <div className="h-16 w-full rounded overflow-hidden">
+                          <DokumentasiImage url={f.url} alt="Pratinjau" className="h-16 w-full object-cover" />
+                        </div>
                         <p className="text-[10px] text-slate-300 truncate mt-1">{f.keterangan || 'Foto'}</p>
                         <button
                           type="button"

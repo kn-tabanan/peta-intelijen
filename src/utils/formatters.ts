@@ -113,3 +113,52 @@ export function formatAngka(num: number): string {
   if (num === undefined || num === null) return '0';
   return new Intl.NumberFormat('id-ID').format(num);
 }
+
+/**
+ * Ekstrak File ID dari berbagai format URL Google Drive
+ */
+export function extractGoogleDriveFileId(rawUrl: string): string | null {
+  if (!rawUrl) return null;
+  const trimmed = rawUrl.trim();
+
+  const patterns = [
+    /drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i,
+    /drive\.google\.com\/(?:open|uc|thumbnail)\?(?:[^#]*&)?id=([a-zA-Z0-9_-]+)/i,
+    /lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/i
+  ];
+
+  for (const regex of patterns) {
+    const match = trimmed.match(regex);
+    if (match && match[1]) {
+      return match[1];
+    }
+  }
+  return null;
+}
+
+/**
+ * Daftar kandidat URL gambar langsung untuk tag <img> (mendukung Google Drive share link)
+ */
+export function getImageUrlCandidates(rawUrl: string): string[] {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return [];
+
+  const fileId = extractGoogleDriveFileId(trimmed);
+  if (fileId) {
+    return [
+      `https://drive.google.com/thumbnail?id=${fileId}&sz=w1600`,
+      `https://lh3.googleusercontent.com/d/${fileId}=w1600`,
+      `https://drive.google.com/uc?export=view&id=${fileId}`
+    ];
+  }
+
+  return [trimmed];
+}
+
+/**
+ * Konversi otomatis URL share (misal Google Drive /view?usp=drive_link) ke URL gambar langsung
+ */
+export function normalizeImageUrl(rawUrl: string): string {
+  const candidates = getImageUrlCandidates(rawUrl);
+  return candidates[0] || rawUrl.trim();
+}
