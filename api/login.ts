@@ -26,6 +26,13 @@ async function readJsonBody(req: IncomingMessage & { body?: any }): Promise<any>
   if (req.body && typeof req.body === 'object') {
     return req.body;
   }
+  if (typeof req.body === 'string') {
+    try {
+      return req.body ? JSON.parse(req.body) : {};
+    } catch {
+      return {};
+    }
+  }
   return new Promise((resolve, reject) => {
     let raw = '';
     req.on('data', (chunk) => {
