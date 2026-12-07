@@ -33,7 +33,7 @@ import { dataService } from './services/dataService';
 import { exportToPptx } from './services/pptxExportService';
 import { getPerkaraProvider } from './services/perkaraProvider';
 import { KegiatanPeta, PeneranganHukum, PerkaraStatTahun, UserProfile, UserRole } from './types';
-import { BIDANG_CONFIG, BidangIntelijen } from './config/symbols.config';
+import { BIDANG_CONFIG, BidangIntelijen, getMapSlideMeta } from './config/symbols.config';
 import { CheckCircle2, Printer, SlidersHorizontal, Presentation } from 'lucide-react';
 
 export default function App() {
@@ -45,6 +45,7 @@ export default function App() {
   const [selectedBidang, setSelectedBidang] = useState<BidangIntelijen>(
     'Ideologi, Politik, Pertahanan dan Keamanan'
   );
+  const [petaBidangFilter, setPetaBidangFilter] = useState<string>('SEMUA');
 
   const [kegiatanList, setKegiatanList] = useState<KegiatanPeta[]>([]);
   const [penkumList, setPenkumList] = useState<PeneranganHukum[]>([]);
@@ -201,12 +202,22 @@ export default function App() {
           subJudul: meta.deskripsi
         };
       }
-      case 'peta':
+      case 'peta': {
+        if (petaBidangFilter !== 'SEMUA') {
+          const mapMeta = getMapSlideMeta(petaBidangFilter);
+          const bMeta = BIDANG_CONFIG[petaBidangFilter as BidangIntelijen];
+          return {
+            judul: mapMeta.judulPeta,
+            kode: `SLIDE ${mapMeta.kodePeta}`,
+            subJudul: bMeta?.deskripsi || 'Pemetaan 10 Kecamatan Wilayah Hukum Kejaksaan Negeri Tabanan'
+          };
+        }
         return {
           judul: 'PETA SEBARAN POTENSI INTELIJEN WILAYAH KABUPATEN TABANAN',
           kode: 'SLIDE D.IN.2',
           subJudul: 'Pemetaan 10 Kecamatan Wilayah Hukum Kejaksaan Negeri Tabanan'
         };
+      }
       case 'penkum':
         return {
           judul: 'DATA PENERANGAN DAN PENYULUHAN HUKUM (PENKUM / LUHKUM)',
@@ -326,6 +337,7 @@ export default function App() {
   // Handler navigasi dari tabel ke peta
   const handleViewOnMap = (kegiatan: KegiatanPeta) => {
     setHighlightedKegiatan(kegiatan);
+    setPetaBidangFilter(kegiatan.bidang);
     setActiveTab('peta');
   };
 
@@ -465,6 +477,8 @@ export default function App() {
               kegiatanList={kegiatanList}
               selectedKegiatan={highlightedKegiatan}
               onSelectKegiatan={(k) => setHighlightedKegiatan(k)}
+              filterBidang={petaBidangFilter}
+              onFilterBidangChange={setPetaBidangFilter}
             />
           )}
 

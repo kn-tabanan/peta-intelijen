@@ -12,7 +12,7 @@
 import React, { useState, useMemo } from 'react';
 import { Plus, Search, Filter, Edit3, Trash2, MapPin, Calendar, Clock, ChevronDown } from 'lucide-react';
 import { KegiatanPeta, UserProfile } from '../types';
-import { BIDANG_CONFIG, BidangIntelijen, KECAMATAN_TABANAN, KeteranganSektor } from '../config/symbols.config';
+import { BIDANG_CONFIG, BidangIntelijen, KECAMATAN_TABANAN, KeteranganSektor, getMapSlideMeta } from '../config/symbols.config';
 import SimbolSektor from './SimbolSektor';
 import { formatTanggalIndonesia, getTriwulan } from '../utils/formatters';
 
@@ -116,8 +116,8 @@ export const TabelSiadibibam: React.FC<TabelSiadibibamProps> = ({
                     {count} Baris
                   </span>
                 </div>
-                <span className="text-[11px] leading-tight line-clamp-2">
-                  {bidangKey}
+                <span className="text-[11px] leading-snug">
+                  {getMapSlideMeta(bidangKey).labelSingkat}
                 </span>
               </button>
             );

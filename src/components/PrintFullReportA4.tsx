@@ -8,7 +8,14 @@
 
 import React from 'react';
 import { KegiatanPeta, PeneranganHukum, PerkaraStatTahun } from '../types';
-import { BIDANG_CONFIG, BidangIntelijen, KECAMATAN_TABANAN, KecamatanTabanan, SEKTOREN_CONFIG } from '../config/symbols.config';
+import {
+  BIDANG_CONFIG,
+  BidangIntelijen,
+  KECAMATAN_TABANAN,
+  KecamatanTabanan,
+  PETA_BIDANG_LIST,
+  SEKTOREN_CONFIG
+} from '../config/symbols.config';
 import { formatTanggalIndonesia, formatAngka, getTriwulan } from '../utils/formatters';
 import { PrintHeaderA4 } from './PrintHeaderA4';
 import { FullReportSections, PrintOrientation } from './PrintA4Modal';
@@ -174,83 +181,122 @@ export const PrintFullReportA4: React.FC<PrintFullReportA4Props> = ({
         </section>
       )}
 
-      {/* 1B. PETA WILAYAH KABUPATEN TABANAN (SLIDE D.IN.2 OVERVIEW + PER KEGIATAN) */}
+      {/* 1B. PETA SEBARAN WILAYAH & SEKTOR D.IN.2 s.d. D.IN.6 + PER KEGIATAN */}
       {sections.peta && (
         <>
-          <section className={nextPageBreakClass()}>
-            {includeKop && (
-              <PrintHeaderA4
-                judulDokumen="PETA SEBARAN POTENSI INTELIJEN WILAYAH KABUPATEN TABANAN"
-                kodeSlide="SLIDE D.IN.2"
-                subJudul="Rekapitulasi Pemetaan 10 Kecamatan Wilayah Hukum Kejaksaan Negeri Tabanan"
-                orientasi={orientation}
-              />
-            )}
+          {PETA_BIDANG_LIST.map((petaMeta) => {
+            const bidangKegiatan = kegiatanList.filter((k) => k.bidang === petaMeta.bidang);
+            const bMeta = BIDANG_CONFIG[petaMeta.bidang];
 
-            <div className="grid grid-cols-12 gap-4 items-start print-avoid-break">
-              <div className="col-span-6 border border-slate-400 rounded-lg p-2 bg-slate-50">
-                <div className="relative w-full">
-                  <img
-                    src="/peta_tabanan_resmi.png"
-                    alt="Peta Wilayah Kabupaten Tabanan"
-                    loading="eager"
-                    decoding="sync"
-                    className="w-full h-auto max-h-[125mm] object-contain block mx-auto"
+            return (
+              <section key={`peta-overview-${petaMeta.kodePeta}`} className={nextPageBreakClass()}>
+                {includeKop && (
+                  <PrintHeaderA4
+                    judulDokumen={petaMeta.judulPeta}
+                    kodeSlide={`SLIDE ${petaMeta.kodePeta}`}
+                    subJudul={bMeta.deskripsi}
+                    orientasi={orientation}
                   />
-                  {Object.entries(KECAMATAN_MAP_HOTSPOTS).map(([kecName, spot]) => {
-                    const count = kegiatanList.filter((k) => k.kecamatan === kecName).length;
-                    return (
-                      <div
-                        key={kecName}
-                        style={{
-                          left: `${spot.x}%`,
-                          top: `${spot.y}%`,
-                          transform: 'translate(-50%, -50%)'
-                        }}
-                        className={`absolute w-5 h-5 rounded-full flex items-center justify-center border font-mono text-[8.5px] font-bold ${
-                          count > 0
-                            ? 'bg-[#8DC21F] text-[#1B292F] border-slate-900'
-                            : 'bg-slate-800 text-white border-white'
-                        }`}
-                      >
-                        {count}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+                )}
 
-              <div className="col-span-6 space-y-2">
-                <table className="w-full border-collapse border border-slate-400 text-[10px]">
-                  <thead>
-                    <tr className="bg-[#8DC21F] text-[#1B292F] font-bold">
-                      <th className="border border-slate-500 px-2 py-1 text-left">KECAMATAN</th>
-                      <th className="border border-slate-500 px-2 py-1 text-center w-16">KEGIATAN</th>
-                      <th className="border border-slate-500 px-2 py-1 text-left">STATUS / SEKTOR</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {KECAMATAN_TABANAN.map((kec, idx) => {
-                      const items = kegiatanList.filter((k) => k.kecamatan === kec);
-                      return (
-                        <tr key={kec} className={idx % 2 === 0 ? 'bg-[#DCE9D0]' : 'bg-white'}>
-                          <td className="border border-slate-400 px-2 py-1 font-semibold">
-                            Kec. {kec}
-                          </td>
-                          <td className="border border-slate-400 px-2 py-1 text-center font-mono font-bold">
-                            {items.length}
-                          </td>
-                          <td className="border border-slate-400 px-2 py-1 text-[9.5px]">
-                            {items.length > 0 ? items[0].keterangan_sektor : 'Kondusif (Nihil)'}
-                          </td>
+                <div className="grid grid-cols-12 gap-4 items-start print-avoid-break">
+                  <div className="col-span-5 border border-slate-400 rounded-lg p-2 bg-slate-50">
+                    <div className="relative w-full">
+                      <img
+                        src="/peta_tabanan_resmi.png"
+                        alt={petaMeta.judulPeta}
+                        loading="eager"
+                        decoding="sync"
+                        className="w-full h-auto max-h-[125mm] object-contain block mx-auto"
+                      />
+                      {Object.entries(KECAMATAN_MAP_HOTSPOTS).map(([kecName, spot]) => {
+                        const count = bidangKegiatan.filter((k) => k.kecamatan === kecName).length;
+                        return (
+                          <div
+                            key={kecName}
+                            style={{
+                              left: `${spot.x}%`,
+                              top: `${spot.y}%`,
+                              transform: 'translate(-50%, -50%)'
+                            }}
+                            className={`absolute w-5 h-5 rounded-full flex items-center justify-center border font-mono text-[8.5px] font-bold ${
+                              count > 0
+                                ? 'bg-[#8DC21F] text-[#1B292F] border-slate-900'
+                                : 'bg-slate-800 text-white border-white'
+                            }`}
+                          >
+                            {count}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="col-span-7 space-y-2.5">
+                    {/* Daftar Simbol Sektor pada Peta ini */}
+                    <div className="border border-slate-400 rounded-lg p-2 bg-[#DCE9D0]/50">
+                      <div className="text-[10px] font-extrabold uppercase text-slate-900 mb-1.5">
+                        Simbol Sektor ({petaMeta.kodePeta} — {petaMeta.labelSingkat}):
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {bMeta.sektorList.map((sek) => {
+                          const sCfg = SEKTOREN_CONFIG[sek];
+                          const cnt = bidangKegiatan.filter((k) => k.keterangan_sektor === sek).length;
+                          return (
+                            <div
+                              key={sek}
+                              className="flex items-center gap-1.5 bg-white border border-slate-400 rounded px-2 py-1 text-[9.5px]"
+                            >
+                              {sCfg && (
+                                <img
+                                  src={`/symbols/${sCfg.fileName}`}
+                                  alt={sek}
+                                  className="w-6 h-5 object-contain shrink-0"
+                                />
+                              )}
+                              <span className="font-bold text-slate-900">
+                                {sCfg?.labelPendek || sek} ({cnt})
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <table className="w-full border-collapse border border-slate-400 text-[9.5px]">
+                      <thead>
+                        <tr className="bg-[#8DC21F] text-[#1B292F] font-bold">
+                          <th className="border border-slate-500 px-2 py-1 text-left">KECAMATAN</th>
+                          <th className="border border-slate-500 px-2 py-1 text-center w-14">JML</th>
+                          <th className="border border-slate-500 px-2 py-1 text-left">STATUS / LOKASI KEGIATAN</th>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </section>
+                      </thead>
+                      <tbody>
+                        {KECAMATAN_TABANAN.map((kec, idx) => {
+                          const items = bidangKegiatan.filter((k) => k.kecamatan === kec);
+                          return (
+                            <tr key={kec} className={idx % 2 === 0 ? 'bg-[#DCE9D0]' : 'bg-white'}>
+                              <td className="border border-slate-400 px-2 py-0.5 font-semibold">
+                                Kec. {kec}
+                              </td>
+                              <td className="border border-slate-400 px-2 py-0.5 text-center font-mono font-bold">
+                                {items.length}
+                              </td>
+                              <td className="border border-slate-400 px-2 py-0.5">
+                                {items.length > 0
+                                  ? `${items[0].keterangan_sektor} — ${items[0].tempat}`
+                                  : 'Kondusif (Nihil)'}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </section>
+            );
+          })}
 
           {/* Gambar Peta Berulang untuk Masing-Masing Kegiatan (1 Halaman = 1 Kegiatan) */}
           {kegiatanList.map((kegiatan, idx) => (

@@ -8,7 +8,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { Printer, X, FileText, Layers, CheckSquare, Square, Presentation } from 'lucide-react';
-import { BidangIntelijen, BIDANG_CONFIG } from '../config/symbols.config';
+import { BidangIntelijen, BIDANG_CONFIG, getMapSlideMeta } from '../config/symbols.config';
 
 export type PrintScope = 'active' | 'full';
 export type PrintOrientation = 'portrait' | 'landscape';
@@ -42,7 +42,7 @@ interface PrintA4ModalProps {
 const TAB_LABELS: Record<string, { kode: string; nama: string }> = {
   dashboard: { kode: 'D.IN.1–D.IN.11', nama: 'Ringkasan Papan Data Intelijen' },
   'tabel-bidang': { kode: 'D.IN.1–D.IN.6', nama: 'Tabel SIADIBIBAM Bidang Aktif' },
-  peta: { kode: 'D.IN.2', nama: 'Peta Sebaran Potensi Wilayah Tabanan' },
+  peta: { kode: 'D.IN.2–D.IN.6', nama: 'Peta Sebaran Wilayah & Sektor Tabanan' },
   penkum: { kode: 'D.IN.7–D.IN.8', nama: 'Penerangan & Penyuluhan Hukum' },
   'grafik-penkum': { kode: 'D.IN.9', nama: 'Grafik Target vs Realisasi Penkum' },
   'grafik-perkara': { kode: 'D.IN.11', nama: 'Grafik Summary Perkara 5 Tahun' }
@@ -290,7 +290,7 @@ export const PrintA4Modal: React.FC<PrintA4ModalProps> = ({
                   ) : (
                     <Square className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                   )}
-                  <span>Peta Wilayah (D.IN.2)</span>
+                  <span>Peta Wilayah (D.IN.2–D.IN.6)</span>
                 </button>
 
                 <button
@@ -356,7 +356,7 @@ export const PrintA4Modal: React.FC<PrintA4ModalProps> = ({
                         <span className="font-mono font-bold text-[#8DC21F] shrink-0">
                           {BIDANG_CONFIG[b].kodeSlide}
                         </span>
-                        <span className="truncate text-slate-200">{b}</span>
+                        <span className="truncate text-slate-200">{getMapSlideMeta(b).labelSingkat}</span>
                       </button>
                     );
                   })}

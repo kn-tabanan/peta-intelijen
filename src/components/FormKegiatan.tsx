@@ -21,7 +21,8 @@ import {
   KeteranganSektor,
   KECAMATAN_TABANAN,
   KecamatanTabanan,
-  KECAMATAN_COORDINATES
+  KECAMATAN_COORDINATES,
+  getMapSlideMeta
 } from '../config/symbols.config';
 import SimbolSektor from './SimbolSektor';
 import { formatTanggalIndonesia, generateDraftUraian } from '../utils/formatters';
@@ -213,7 +214,7 @@ export const FormKegiatan: React.FC<FormKegiatanProps> = ({
               >
                 {Object.keys(BIDANG_CONFIG).map((b) => (
                   <option key={b} value={b}>
-                    {BIDANG_CONFIG[b as BidangIntelijen].kodeSlide} - {b}
+                    {BIDANG_CONFIG[b as BidangIntelijen].kodeSlide} - {getMapSlideMeta(b).labelSingkat}
                   </option>
                 ))}
               </select>

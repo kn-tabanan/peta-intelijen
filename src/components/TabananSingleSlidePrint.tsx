@@ -9,7 +9,7 @@
 
 import React from 'react';
 import { KegiatanPeta } from '../types';
-import { SEKTOREN_CONFIG, KecamatanTabanan } from '../config/symbols.config';
+import { SEKTOREN_CONFIG, KecamatanTabanan, getMapSlideMeta } from '../config/symbols.config';
 import { formatTanggalIndonesia } from '../utils/formatters';
 import { PrintHeaderA4 } from './PrintHeaderA4';
 
@@ -45,13 +45,14 @@ export const TabananSingleSlidePrint: React.FC<TabananSingleSlidePrintProps> = (
 }) => {
   const spot = KECAMATAN_MAP_HOTSPOTS[kegiatan.kecamatan] || KECAMATAN_MAP_HOTSPOTS['Tabanan'];
   const sCfg = SEKTOREN_CONFIG[kegiatan.keterangan_sektor];
+  const mapMeta = getMapSlideMeta(kegiatan.bidang);
 
   return (
     <div className={`${pageBreakBefore ? 'print-page-break' : ''} print-avoid-break bg-white text-slate-900`}>
       {includeHeader && (
         <PrintHeaderA4
-          judulDokumen={`PETA SEBARAN INTELIJEN — KEGIATAN ${index + 1} DARI ${total}`}
-          kodeSlide={`SLIDE D.IN.2 (${index + 1}/${total})`}
+          judulDokumen={`${mapMeta.judulPeta} — KEGIATAN ${index + 1} DARI ${total}`}
+          kodeSlide={`SLIDE ${mapMeta.kodePeta} (${index + 1}/${total})`}
           subJudul={`Kecamatan ${kegiatan.kecamatan} · Bidang ${kegiatan.bidang}`}
           orientasi={orientation}
         />

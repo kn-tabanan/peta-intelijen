@@ -19,8 +19,11 @@ import {
   SEKTOREN_CONFIG,
   KECAMATAN_TABANAN,
   KECAMATAN_COORDINATES,
+  PETA_BIDANG_LIST,
+  getMapSlideMeta,
   KecamatanTabanan,
-  BidangIntelijen
+  BidangIntelijen,
+  KeteranganSektor
 } from '../config/symbols.config';
 import { formatTanggalIndonesia, getTriwulan } from '../utils/formatters';
 import { Filter, Layers, Navigation, RotateCcw, MapPin, Eye, Shield, CheckCircle2, Maximize2, X } from 'lucide-react';
@@ -34,6 +37,8 @@ interface PetaTabananProps {
   onSelectKegiatan?: (kegiatan: KegiatanPeta) => void;
   onPickCoordinate?: (lat: number, lng: number) => void;
   isPickingCoordinate?: boolean;
+  filterBidang?: string;
+  onFilterBidangChange?: (bidang: string) => void;
 }
 
 // Koordinat relatif (persentase X, Y) untuk 10 kecamatan pada gambar peta resmi Tabanan (image_237736ac.png, 658x742)
@@ -74,13 +79,20 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
   selectedKegiatan,
   onSelectKegiatan,
   onPickCoordinate,
-  isPickingCoordinate = false
+  isPickingCoordinate = false,
+  filterBidang: controlledBidang,
+  onFilterBidangChange
 }) => {
   // Mode tampilan: 'gambar' (Sesuai Gambar Papan Asli) atau 'digital' (Leaflet OpenStreetMap)
   const [mapMode, setMapMode] = useState<MapMode>('gambar');
 
   const [activeKecamatan, setActiveKecamatan] = useState<KecamatanTabanan>('Tabanan');
-  const [filterBidang, setFilterBidang] = useState<string>('SEMUA');
+  const [localFilterBidang, setLocalFilterBidang] = useState<string>('SEMUA');
+  const filterBidang = controlledBidang ?? localFilterBidang;
+  const setFilterBidang = (val: string) => {
+    setLocalFilterBidang(val);
+    if (onFilterBidangChange) onFilterBidangChange(val);
+  };
   const [filterTriwulan, setFilterTriwulan] = useState<string>('SEMUA');
   const [filterKecamatan, setFilterKecamatan] = useState<string>('SEMUA');
   const [isZoomModalOpen, setIsZoomModalOpen] = useState<boolean>(false);
@@ -121,7 +133,48 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
     }
   }, [selectedKegiatan]);
 
-  // Mode tampilan kolom kanan: 'asli' (3 Panel Simbol Besar D.IN.2 sesuai screenshot user) atau 'siadibibam' (Kartu Narasi 5W+1H)
+  // Metadata slide peta aktif (D.IN.2 s.d. D.IN.6)
+  const activeMapMeta = useMemo(() => {
+    if (filterBidang === 'SEMUA') {
+      return {
+        kodePeta: 'D.IN.2' as const,
+        judulPeta: 'PETA SEBARAN POTENSI INTELIJEN WILAYAH KABUPATEN TABANAN'
+      };
+    }
+    return getMapSlideMeta(filterBidang);
+  }, [filterBidang]);
+
+  // Daftar panel sektor kanan untuk Mode Gambar Asli sesuai bidang yang dipilih
+  const dynamicAsliSektors = useMemo<KeteranganSektor[]>(() => {
+    if (filterBidang === 'SEMUA' || filterBidang === 'Ideologi, Politik, Pertahanan dan Keamanan') {
+      const thirdSektor = activeKecamatanKegiatan[0]?.keterangan_sektor || currentEvent?.keterangan_sektor || 'Politik';
+      return [
+        'Pengawasan wilayah teritorial',
+        'Pengamanan Sumber Daya Organisasi',
+        thirdSektor
+      ];
+    }
+    const bCfg = BIDANG_CONFIG[filterBidang as BidangIntelijen];
+    return bCfg ? bCfg.sektorList : ['Politik'];
+  }, [filterBidang, activeKecamatanKegiatan, currentEvent]);
+
+  const handleSelectBidangTab = (nextBidang: string) => {
+    setFilterBidang(nextBidang);
+    setFilterKecamatan('SEMUA');
+    if (nextBidang !== 'SEMUA') {
+      const hasInCurrent = kegiatanList.some(
+        (k) => k.bidang === nextBidang && k.kecamatan === activeKecamatan
+      );
+      if (!hasInCurrent) {
+        const firstMatch = kegiatanList.find((k) => k.bidang === nextBidang);
+        if (firstMatch) {
+          setActiveKecamatan(firstMatch.kecamatan);
+        }
+      }
+    }
+  };
+
+  // Mode tampilan kolom kanan: 'asli' (Panel Simbol Besar) atau 'siadibibam' (Kartu Narasi 5W+1H)
   const [rightPanelMode, setRightPanelMode] = useState<'asli' | 'siadibibam'>('asli');
 
   // Dynamic continuous leader line calculations (bebas terputus & presisi pixel)
@@ -145,8 +198,12 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
     const lines: Array<{ id: string; x1: number; y1: number; x2: number; y2: number }> = [];
 
     if (rightPanelMode === 'asli') {
-      // Menghubungkan titik hotspot ke 3 panel grafis besar (sesuai format asli screenshot papan intelijen)
-      [0, 1, 2].forEach((idx) => {
+      const maxPanels =
+        filterBidang === 'SEMUA' || filterBidang === 'Ideologi, Politik, Pertahanan dan Keamanan'
+          ? 3
+          : Math.max(dynamicAsliSektors.length, 1);
+
+      for (let idx = 0; idx < maxPanels; idx++) {
         const cardEl = cardRefs.current[idx];
         if (cardEl) {
           const cardRect = cardEl.getBoundingClientRect();
@@ -161,7 +218,7 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
             y2: endY
           });
         }
-      });
+      }
     } else {
       // Mode SIADIBIBAM: jumlah garis persis sama dengan jumlah kartu (0 jika nihil kegiatan)
       if (activeKecamatanKegiatan.length === 0) {
@@ -191,6 +248,7 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
   };
 
   useEffect(() => {
+    cardRefs.current = [];
     const timer = setTimeout(() => {
       updateLeaderLines();
     }, 60);
@@ -215,7 +273,7 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
       window.removeEventListener('beforeprint', handleResize);
       if (resizeObserver) resizeObserver.disconnect();
     };
-  }, [activeKecamatan, activeKecamatanKegiatan, mapMode, rightPanelMode]);
+  }, [activeKecamatan, activeKecamatanKegiatan, mapMode, rightPanelMode, filterBidang]);
 
   // =========================================================================
   // LEAFLET DIGITAL MAP ENGINE (Untuk Mode Digital)
@@ -341,6 +399,69 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
 
   return (
     <div className="space-y-4 w-full">
+
+      {/* 0. Pemilih Papan Peta Sektor (D.IN.2 s.d. D.IN.6) */}
+      <div className="bg-[#202D34] p-3 rounded-lg border border-[#374853] shadow-sm print:hidden">
+        <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">
+          Pilih Papan Peta Sektor (D.IN.2 s.d. D.IN.6):
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+          <button
+            type="button"
+            onClick={() => handleSelectBidangTab('SEMUA')}
+            className={`flex flex-col justify-between p-2 rounded-lg text-xs font-bold transition-all text-left border ${
+              filterBidang === 'SEMUA'
+                ? 'bg-[#8DC21F] text-[#1B292F] border-[#8DC21F] shadow-md ring-2 ring-[#8DC21F]/40'
+                : 'bg-[#2B3A42] text-slate-300 border-[#3E525E] hover:text-white hover:bg-[#344650]'
+            }`}
+          >
+            <div className="flex items-center justify-between w-full mb-1">
+              <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-extrabold ${
+                filterBidang === 'SEMUA' ? 'bg-[#1B292F] text-[#8DC21F]' : 'bg-[#1A262D] text-[#8DC21F]'
+              }`}>
+                D.IN.2
+              </span>
+              <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full font-bold ${
+                filterBidang === 'SEMUA' ? 'bg-[#1B292F]/20 text-[#1B292F]' : 'bg-[#1F2B32] text-slate-300'
+              }`}>
+                {kegiatanList.length}
+              </span>
+            </div>
+            <span className="text-[10.5px] leading-tight">Semua Sektor Wilayah</span>
+          </button>
+
+          {PETA_BIDANG_LIST.map((item) => {
+            const isActive = filterBidang === item.bidang;
+            const count = kegiatanList.filter((k) => k.bidang === item.bidang).length;
+            return (
+              <button
+                key={item.bidang}
+                type="button"
+                onClick={() => handleSelectBidangTab(item.bidang)}
+                className={`flex flex-col justify-between p-2 rounded-lg text-xs font-bold transition-all text-left border ${
+                  isActive
+                    ? 'bg-[#8DC21F] text-[#1B292F] border-[#8DC21F] shadow-md ring-2 ring-[#8DC21F]/40'
+                    : 'bg-[#2B3A42] text-slate-300 border-[#3E525E] hover:text-white hover:bg-[#344650]'
+                }`}
+              >
+                <div className="flex items-center justify-between w-full mb-1">
+                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-extrabold ${
+                    isActive ? 'bg-[#1B292F] text-[#8DC21F]' : 'bg-[#1A262D] text-[#8DC21F]'
+                  }`}>
+                    {item.kodePeta}
+                  </span>
+                  <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full font-bold ${
+                    isActive ? 'bg-[#1B292F]/20 text-[#1B292F]' : 'bg-[#1F2B32] text-slate-300'
+                  }`}>
+                    {count}
+                  </span>
+                </div>
+                <span className="text-[10.5px] leading-snug">{item.labelSingkat}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
       
       {/* 1. Toolbar Kontrol Peta & Mode Switcher */}
       <div className="bg-[#202D34] p-3.5 rounded-lg border border-[#374853] flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs shadow-sm print:hidden">
@@ -354,13 +475,13 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
 
           <select
             value={filterBidang}
-            onChange={(e) => setFilterBidang(e.target.value)}
+            onChange={(e) => handleSelectBidangTab(e.target.value)}
             className="bg-[#2B3A42] border border-[#3E525E] text-slate-200 px-2.5 py-1.5 rounded-md focus:outline-none focus:border-[#8DC21F]"
           >
             <option value="SEMUA">Semua Bidang Intelijen</option>
-            {Object.keys(BIDANG_CONFIG).map((b) => (
-              <option key={b} value={b}>
-                {BIDANG_CONFIG[b as BidangIntelijen].kodeSlide} - {b}
+            {PETA_BIDANG_LIST.map((p) => (
+              <option key={p.bidang} value={p.bidang}>
+                {p.kodePeta} - {p.labelSingkat}
               </option>
             ))}
           </select>
@@ -437,10 +558,10 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#374853] pb-3 print:pb-1.5">
             <div className="flex items-center gap-2">
               <span className="bg-[#8DC21F] text-[#1B292F] text-xs font-mono font-extrabold px-2 py-0.5 rounded">
-                SLIDE D.IN.2
+                SLIDE {activeMapMeta.kodePeta}
               </span>
               <h3 className="text-sm sm:text-base font-extrabold text-white uppercase tracking-wider">
-                PETA SEBARAN POTENSI INTELIJEN WILAYAH KABUPATEN TABANAN
+                {activeMapMeta.judulPeta}
               </h3>
             </div>
             <div className="text-xs text-slate-300 flex items-center gap-2">
@@ -569,7 +690,7 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
                 {/* Interactive Hotspot Overlay for the 10 Kecamatan */}
                 {Object.entries(KECAMATAN_MAP_HOTSPOTS).map(([kecName, spot]) => {
                   const isCurrent = activeKecamatan === kecName;
-                  const kecEvents = kegiatanList.filter((k) => k.kecamatan === kecName);
+                  const kecEvents = filteredKegiatan.filter((k) => k.kecamatan === kecName);
                   const hasEvents = kecEvents.length > 0;
 
                   return (
@@ -666,136 +787,201 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
                 </span>
               </div>
 
-              {/* TAMPILAN A: 3 PANEL GAMBAR BESAR SESUAI FOTO PAPAN ASLI SLIDE D.IN.2 */}
+              {/* TAMPILAN A: PANEL GAMBAR SIMBOL SEKTOR SESUAI D.IN.2 s.d. D.IN.6 */}
               {rightPanelMode === 'asli' && (
-                <div className="flex flex-col justify-between gap-3 print:gap-2 h-full">
-                  {/* Panel 1: Pengawasan Wilayah Teritorial (Peta NKRI) */}
-                  <div
-                    ref={(el) => { cardRefs.current[0] = el; }}
-                    className="bg-[#202D34] rounded-lg border-2 border-[#8DC21F] p-3 print:p-2 shadow-md transition-all hover:bg-[#25363F] group flex flex-col justify-between"
-                  >
-                    <div className="flex items-center justify-between pb-1.5 mb-2 print:pb-1 print:mb-1 border-b border-[#374853]">
-                      <div className="flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full bg-[#8DC21F]"></span>
-                        <h4 className="text-xs font-extrabold text-white uppercase tracking-wider font-mono">
-                          1. PENGAWASAN WILAYAH TERITORIAL
-                        </h4>
-                      </div>
-                      <span className="text-[10px] font-mono font-bold text-[#8DC21F] bg-[#1A262D] px-2 py-0.5 rounded border border-[#8DC21F]/40">
-                        NKRI · TERITORIAL
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <SimbolSektor
-                        keterangan="Pengawasan wilayah teritorial"
-                        ukuran="lg"
-                        allowZoom
-                      />
-                      <div className="space-y-1 text-xs">
-                        <span className="font-bold text-slate-200 block text-xs">
-                          Peta Kedaulatan Wilayah Teritorial NKRI
-                        </span>
-                        <p className="text-[11px] text-slate-300 leading-snug">
-                          Pemantauan kedaulatan wilayah teritorial darat, laut pesisir Samudera Hindia, dan perbatasan wilayah Kabupaten Tabanan.
-                        </p>
-                        <span className="text-[10px] text-[#8DC21F] font-mono block">
-                          Slide D.IN.1 · Kode: TER
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Panel 2: Pengamanan Sumber Daya Organisasi (Satya Adhi Wicaksana) */}
-                  <div
-                    ref={(el) => { cardRefs.current[1] = el; }}
-                    className="bg-[#202D34] rounded-lg border-2 border-[#8DC21F] p-3 print:p-2 shadow-md transition-all hover:bg-[#25363F] group flex flex-col justify-between"
-                  >
-                    <div className="flex items-center justify-between pb-1.5 mb-2 print:pb-1 print:mb-1 border-b border-[#374853]">
-                      <div className="flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full bg-[#8DC21F]"></span>
-                        <h4 className="text-xs font-extrabold text-white uppercase tracking-wider font-mono">
-                          2. PENGAMANAN SUMBER DAYA ORGANISASI
-                        </h4>
-                      </div>
-                      <span className="text-[10px] font-mono font-bold text-[#8DC21F] bg-[#1A262D] px-2 py-0.5 rounded border border-[#8DC21F]/40">
-                        SATYA ADHI WICAKSANA
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <SimbolSektor
-                        keterangan="Pengamanan Sumber Daya Organisasi"
-                        ukuran="lg"
-                        allowZoom
-                      />
-                      <div className="space-y-1 text-xs">
-                        <span className="font-bold text-slate-200 block text-xs">
-                          Lambang Kejaksaan Republik Indonesia
-                        </span>
-                        <p className="text-[11px] text-slate-300 leading-snug">
-                          Pengamanan internal sumber daya organisasi Kejaksaan Negeri Tabanan, integritas aparatur, dan penguatan doktrin Satya Adhi Wicaksana.
-                        </p>
-                        <span className="text-[10px] text-[#8DC21F] font-mono block">
-                          Slide D.IN.1 · Kode: SDO
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Panel 3: Simbol Sektor Peristiwa di Kecamatan {activeKecamatan} */}
-                  {(() => {
-                    const activeSektor = activeKecamatanKegiatan[0]?.keterangan_sektor || currentEvent?.keterangan_sektor || 'Politik';
-                    const sCfg = SEKTOREN_CONFIG[activeSektor];
-
-                    return (
+                <div className={`flex flex-col justify-between ${dynamicAsliSektors.length >= 4 ? 'gap-2 print:gap-1.5' : 'gap-3 print:gap-2'} h-full`}>
+                  {filterBidang === 'SEMUA' || filterBidang === 'Ideologi, Politik, Pertahanan dan Keamanan' ? (
+                    <>
+                      {/* Panel 1: Pengawasan Wilayah Teritorial (Peta NKRI) */}
                       <div
-                        ref={(el) => { cardRefs.current[2] = el; }}
+                        ref={(el) => { cardRefs.current[0] = el; }}
                         className="bg-[#202D34] rounded-lg border-2 border-[#8DC21F] p-3 print:p-2 shadow-md transition-all hover:bg-[#25363F] group flex flex-col justify-between"
                       >
                         <div className="flex items-center justify-between pb-1.5 mb-2 print:pb-1 print:mb-1 border-b border-[#374853]">
                           <div className="flex items-center gap-2">
                             <span className="w-2 h-2 rounded-full bg-[#8DC21F]"></span>
                             <h4 className="text-xs font-extrabold text-white uppercase tracking-wider font-mono">
-                              3. SEKTOR: {activeSektor.toUpperCase()}
+                              1. PENGAWASAN WILAYAH TERITORIAL
                             </h4>
                           </div>
-                          <span className="text-[10px] font-mono font-bold text-white px-2 py-0.5 rounded" style={{ backgroundColor: sCfg?.warnaBorder || '#8DC21F' }}>
-                            Kec. {activeKecamatan}
+                          <span className="text-[10px] font-mono font-bold text-[#8DC21F] bg-[#1A262D] px-2 py-0.5 rounded border border-[#8DC21F]/40">
+                            NKRI · TERITORIAL
                           </span>
                         </div>
 
                         <div className="flex items-center gap-3">
                           <SimbolSektor
-                            keterangan={activeSektor}
+                            keterangan="Pengawasan wilayah teritorial"
                             ukuran="lg"
                             allowZoom
                           />
                           <div className="space-y-1 text-xs">
                             <span className="font-bold text-slate-200 block text-xs">
-                              {activeKecamatanKegiatan.length > 0
-                                ? `Fokus Peristiwa di Kec. ${activeKecamatan}`
-                                : `Simbol Intelijen Sektor ${activeSektor}`}
+                              Peta Kedaulatan Wilayah Teritorial NKRI
                             </span>
-                            <p className="text-[11px] text-slate-300 leading-snug line-clamp-2 print:line-clamp-none">
-                              {activeKecamatanKegiatan.length > 0
-                                ? activeKecamatanKegiatan[0].uraian
-                                : `Kecamatan ${activeKecamatan} saat ini berstatus kondusif. Simbol ini mewakili pemetaan sektor ${activeSektor}.`}
+                            <p className="text-[11px] text-slate-300 leading-snug">
+                              Pemantauan kedaulatan wilayah teritorial darat, laut pesisir Samudera Hindia, dan perbatasan wilayah Kabupaten Tabanan.
                             </p>
-                            {activeKecamatanKegiatan.length > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => setRightPanelMode('siadibibam')}
-                                className="text-[10px] font-bold text-[#8DC21F] hover:underline flex items-center gap-1 print:hidden"
-                              >
-                                <span>Lihat detail {activeKecamatanKegiatan.length} kegiatan SIADIBIBAM &rarr;</span>
-                              </button>
-                            )}
+                            <span className="text-[10px] text-[#8DC21F] font-mono block">
+                              Slide D.IN.2 · Kode: TER
+                            </span>
                           </div>
                         </div>
                       </div>
-                    );
-                  })()}
+
+                      {/* Panel 2: Pengamanan Sumber Daya Organisasi (Satya Adhi Wicaksana) */}
+                      <div
+                        ref={(el) => { cardRefs.current[1] = el; }}
+                        className="bg-[#202D34] rounded-lg border-2 border-[#8DC21F] p-3 print:p-2 shadow-md transition-all hover:bg-[#25363F] group flex flex-col justify-between"
+                      >
+                        <div className="flex items-center justify-between pb-1.5 mb-2 print:pb-1 print:mb-1 border-b border-[#374853]">
+                          <div className="flex items-center gap-2">
+                            <span className="w-2 h-2 rounded-full bg-[#8DC21F]"></span>
+                            <h4 className="text-xs font-extrabold text-white uppercase tracking-wider font-mono">
+                              2. PENGAMANAN SUMBER DAYA ORGANISASI
+                            </h4>
+                          </div>
+                          <span className="text-[10px] font-mono font-bold text-[#8DC21F] bg-[#1A262D] px-2 py-0.5 rounded border border-[#8DC21F]/40">
+                            SATYA ADHI WICAKSANA
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                          <SimbolSektor
+                            keterangan="Pengamanan Sumber Daya Organisasi"
+                            ukuran="lg"
+                            allowZoom
+                          />
+                          <div className="space-y-1 text-xs">
+                            <span className="font-bold text-slate-200 block text-xs">
+                              Lambang Kejaksaan Republik Indonesia
+                            </span>
+                            <p className="text-[11px] text-slate-300 leading-snug">
+                              Pengamanan internal sumber daya organisasi Kejaksaan Negeri Tabanan, integritas aparatur, dan penguatan doktrin Satya Adhi Wicaksana.
+                            </p>
+                            <span className="text-[10px] text-[#8DC21F] font-mono block">
+                              Slide D.IN.2 · Kode: SDO
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Panel 3: Simbol Sektor Peristiwa di Kecamatan {activeKecamatan} */}
+                      {(() => {
+                        const activeSektor = activeKecamatanKegiatan[0]?.keterangan_sektor || currentEvent?.keterangan_sektor || 'Politik';
+                        const sCfg = SEKTOREN_CONFIG[activeSektor];
+
+                        return (
+                          <div
+                            ref={(el) => { cardRefs.current[2] = el; }}
+                            className="bg-[#202D34] rounded-lg border-2 border-[#8DC21F] p-3 print:p-2 shadow-md transition-all hover:bg-[#25363F] group flex flex-col justify-between"
+                          >
+                            <div className="flex items-center justify-between pb-1.5 mb-2 print:pb-1 print:mb-1 border-b border-[#374853]">
+                              <div className="flex items-center gap-2">
+                                <span className="w-2 h-2 rounded-full bg-[#8DC21F]"></span>
+                                <h4 className="text-xs font-extrabold text-white uppercase tracking-wider font-mono">
+                                  3. SEKTOR: {activeSektor.toUpperCase()}
+                                </h4>
+                              </div>
+                              <span className="text-[10px] font-mono font-bold text-white px-2 py-0.5 rounded" style={{ backgroundColor: sCfg?.warnaBorder || '#8DC21F' }}>
+                                Kec. {activeKecamatan}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-3">
+                              <SimbolSektor
+                                keterangan={activeSektor}
+                                ukuran="lg"
+                                allowZoom
+                              />
+                              <div className="space-y-1 text-xs">
+                                <span className="font-bold text-slate-200 block text-xs">
+                                  {activeKecamatanKegiatan.length > 0
+                                    ? `Fokus Peristiwa di Kec. ${activeKecamatan}`
+                                    : `Simbol Intelijen Sektor ${activeSektor}`}
+                                </span>
+                                <p className="text-[11px] text-slate-300 leading-snug line-clamp-2 print:line-clamp-none">
+                                  {activeKecamatanKegiatan.length > 0
+                                    ? activeKecamatanKegiatan[0].uraian
+                                    : `Kecamatan ${activeKecamatan} saat ini berstatus kondusif. Simbol ini mewakili pemetaan sektor ${activeSektor}.`}
+                                </p>
+                                {activeKecamatanKegiatan.length > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setRightPanelMode('siadibibam')}
+                                    className="text-[10px] font-bold text-[#8DC21F] hover:underline flex items-center gap-1 print:hidden"
+                                  >
+                                    <span>Lihat detail {activeKecamatanKegiatan.length} kegiatan SIADIBIBAM &rarr;</span>
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </>
+                  ) : (
+                    /* Mode Peta Sektor D.IN.3 (Sosial Budaya), D.IN.4 (Ekonomi Keuangan), D.IN.5 (PPS), D.IN.6 (Teknologi Informasi) */
+                    dynamicAsliSektors.map((sektorKey, sIdx) => {
+                      const sCfg = SEKTOREN_CONFIG[sektorKey];
+                      const matchingEvents = filteredKegiatan.filter((k) => k.keterangan_sektor === sektorKey);
+                      const activeKecEvent = matchingEvents.find((k) => k.kecamatan === activeKecamatan) || matchingEvents[0];
+                      const isCompact = dynamicAsliSektors.length >= 4;
+
+                      return (
+                        <div
+                          key={sektorKey}
+                          ref={(el) => { cardRefs.current[sIdx] = el; }}
+                          className={`bg-[#202D34] rounded-lg border-2 border-[#8DC21F] ${isCompact ? 'p-2.5 print:p-1.5' : 'p-3 print:p-2'} shadow-md transition-all hover:bg-[#25363F] group flex flex-col justify-between`}
+                        >
+                          <div className={`flex items-center justify-between ${isCompact ? 'pb-1 mb-1' : 'pb-1.5 mb-2 print:pb-1 print:mb-1'} border-b border-[#374853]`}>
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="w-2 h-2 rounded-full bg-[#8DC21F] shrink-0"></span>
+                              <h4 className="text-[11px] font-extrabold text-white uppercase tracking-wider font-mono truncate">
+                                {sIdx + 1}. {sCfg?.labelPendek || sektorKey.toUpperCase()}
+                              </h4>
+                            </div>
+                            <span
+                              className="text-[9.5px] font-mono font-bold text-white px-2 py-0.5 rounded shrink-0"
+                              style={{ backgroundColor: sCfg?.warnaBorder || '#8DC21F' }}
+                            >
+                              {activeMapMeta.kodePeta} · {matchingEvents.length} Data
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-3">
+                            <SimbolSektor
+                              keterangan={sektorKey}
+                              ukuran={isCompact ? 'sm' : 'lg'}
+                              allowZoom
+                            />
+                            <div className="space-y-0.5 text-xs flex-1 min-w-0">
+                              <span className="font-bold text-slate-200 block text-[11.5px] leading-tight">
+                                {sektorKey}
+                              </span>
+                              <p className={`text-[10.5px] text-slate-300 leading-snug ${isCompact ? 'line-clamp-2' : 'line-clamp-3 print:line-clamp-none'}`}>
+                                {activeKecEvent
+                                  ? `Kec. ${activeKecEvent.kecamatan}: ${activeKecEvent.uraian}`
+                                  : `Belum ada peristiwa pada sektor ${sektorKey} di filter wilayah saat ini.`}
+                              </p>
+                              {matchingEvents.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (activeKecEvent) setActiveKecamatan(activeKecEvent.kecamatan);
+                                    setRightPanelMode('siadibibam');
+                                  }}
+                                  className="text-[10px] font-bold text-[#8DC21F] hover:underline flex items-center gap-1 print:hidden"
+                                >
+                                  <span>Lihat detail {matchingEvents.length} kegiatan {activeMapMeta.kodePeta} &rarr;</span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
                 </div>
               )}
 

@@ -18,6 +18,8 @@ import {
   BIDANG_CONFIG,
   SEKTOREN_CONFIG,
   KECAMATAN_TABANAN,
+  PETA_BIDANG_LIST,
+  getMapSlideMeta,
   KecamatanTabanan,
   BidangIntelijen
 } from '../config/symbols.config';
@@ -342,100 +344,101 @@ export async function exportToPptx(params: {
   });
 
   // ===========================================================================
-  // SLIDE 7: PETA & SEBARAN WILAYAH (D.IN.2 OVERVIEW + SLIDE BERULANG PER KEGIATAN)
+  // SLIDE PETA SEKTOR D.IN.2 s.d. D.IN.6 + SLIDE BERULANG PER KEGIATAN
   // ===========================================================================
-  const slidePeta = createBaseSlide('PETA SEBARAN POTENSI WILAYAH KABUPATEN TABANAN', 'D.IN.2');
+  PETA_BIDANG_LIST.forEach((petaMeta) => {
+    const bidangItems = kegiatanList.filter((k) => k.bidang === petaMeta.bidang);
+    const slidePeta = createBaseSlide(petaMeta.judulPeta, petaMeta.kodePeta);
 
-  if (mapImageData) {
-    const mapX = 0.5;
-    const mapY = 1.75;
-    const mapW = 4.45;
-    const mapH = 5.02;
+    if (mapImageData) {
+      const mapX = 0.5;
+      const mapY = 1.75;
+      const mapW = 4.45;
+      const mapH = 5.02;
 
-    slidePeta.addShape(pptx.ShapeType.rect, {
-      x: mapX - 0.05,
-      y: mapY - 0.05,
-      w: mapW + 0.1,
-      h: mapH + 0.1,
-      fill: { color: '182329' },
-      line: { color: ACCENT_GREEN, width: 1.5 }
-    });
-
-    slidePeta.addImage({
-      data: mapImageData,
-      x: mapX,
-      y: mapY,
-      w: mapW,
-      h: mapH
-    });
-
-    Object.entries(KECAMATAN_MAP_HOTSPOTS).forEach(([kecName, spot]) => {
-      const count = kegiatanList.filter((k) => k.kecamatan === kecName).length;
-      const dotSize = 0.24;
-      const dotX = mapX + (spot.x / 100) * mapW - dotSize / 2;
-      const dotY = mapY + (spot.y / 100) * mapH - dotSize / 2;
-
-      slidePeta.addShape(pptx.ShapeType.ellipse, {
-        x: dotX,
-        y: dotY,
-        w: dotSize,
-        h: dotSize,
-        fill: { color: count > 0 ? ACCENT_GREEN : '1E293B' },
-        line: { color: 'FFFFFF', width: 1 }
+      slidePeta.addShape(pptx.ShapeType.rect, {
+        x: mapX - 0.05,
+        y: mapY - 0.05,
+        w: mapW + 0.1,
+        h: mapH + 0.1,
+        fill: { color: '182329' },
+        line: { color: ACCENT_GREEN, width: 1.5 }
       });
 
-      slidePeta.addText(String(count), {
-        x: dotX,
-        y: dotY,
-        w: dotSize,
-        h: dotSize,
-        fontFace: 'Arial',
-        fontSize: 7.5,
-        bold: true,
-        color: count > 0 ? '1B292F' : 'FFFFFF',
-        align: 'center',
-        valign: 'middle'
+      slidePeta.addImage({
+        data: mapImageData,
+        x: mapX,
+        y: mapY,
+        w: mapW,
+        h: mapH
       });
-    });
-  }
 
-  const sebaranHeader = [
-    { text: 'KECAMATAN', options: { bold: true, fill: { color: ACCENT_GREEN }, color: '1B292F' } },
-    { text: 'JML', options: { bold: true, fill: { color: ACCENT_GREEN }, color: '1B292F', align: 'center' } },
-    { text: 'SEKTOR DOMINAN', options: { bold: true, fill: { color: ACCENT_GREEN }, color: '1B292F' } }
-  ];
+      Object.entries(KECAMATAN_MAP_HOTSPOTS).forEach(([kecName, spot]) => {
+        const count = bidangItems.filter((k) => k.kecamatan === kecName).length;
+        const dotSize = 0.24;
+        const dotX = mapX + (spot.x / 100) * mapW - dotSize / 2;
+        const dotY = mapY + (spot.y / 100) * mapH - dotSize / 2;
 
-  const sebaranRows = KECAMATAN_TABANAN.map((kec, idx) => {
-    const listKec = kegiatanList.filter((k) => k.kecamatan === kec);
-    const sektorFreq: Record<string, number> = {};
-    listKec.forEach((k) => {
-      sektorFreq[k.keterangan_sektor] = (sektorFreq[k.keterangan_sektor] || 0) + 1;
-    });
-    const dominan = Object.entries(sektorFreq).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Kondusif';
+        slidePeta.addShape(pptx.ShapeType.ellipse, {
+          x: dotX,
+          y: dotY,
+          w: dotSize,
+          h: dotSize,
+          fill: { color: count > 0 ? ACCENT_GREEN : '1E293B' },
+          line: { color: 'FFFFFF', width: 1 }
+        });
 
-    return [
-      { text: `${idx + 1}. ${kec}`, options: { fill: { color: idx % 2 === 0 ? ROW_LIGHT_GREEN : 'FFFFFF' }, color: TEXT_DARK, bold: true } },
-      { text: `${listKec.length}`, options: { fill: { color: idx % 2 === 0 ? ROW_LIGHT_GREEN : 'FFFFFF' }, color: TEXT_DARK, align: 'center', bold: true } },
-      { text: dominan, options: { fill: { color: idx % 2 === 0 ? ROW_LIGHT_GREEN : 'FFFFFF' }, color: TEXT_DARK } }
+        slidePeta.addText(String(count), {
+          x: dotX,
+          y: dotY,
+          w: dotSize,
+          h: dotSize,
+          fontFace: 'Arial',
+          fontSize: 7.5,
+          bold: true,
+          color: count > 0 ? '1B292F' : 'FFFFFF',
+          align: 'center',
+          valign: 'middle'
+        });
+      });
+    }
+
+    const sebaranHeader = [
+      { text: 'KECAMATAN', options: { bold: true, fill: { color: ACCENT_GREEN }, color: '1B292F' } },
+      { text: 'JML', options: { bold: true, fill: { color: ACCENT_GREEN }, color: '1B292F', align: 'center' } },
+      { text: 'SEKTOR / STATUS', options: { bold: true, fill: { color: ACCENT_GREEN }, color: '1B292F' } }
     ];
-  });
 
-  slidePeta.addTable([sebaranHeader, ...sebaranRows] as any, {
-    x: mapImageData ? 5.25 : 0.5,
-    y: 1.75,
-    w: mapImageData ? 7.58 : 12.33,
-    colW: mapImageData ? [2.3, 0.9, 4.38] : [4.0, 2.5, 5.83],
-    border: { pt: 1, color: '8DC21F' },
-    fontSize: 9.5
+    const sebaranRows = KECAMATAN_TABANAN.map((kec, idx) => {
+      const listKec = bidangItems.filter((k) => k.kecamatan === kec);
+      const statusText =
+        listKec.length > 0 ? `${listKec[0].keterangan_sektor} (${listKec[0].tempat})` : 'Kondusif';
+
+      return [
+        { text: `${idx + 1}. ${kec}`, options: { fill: { color: idx % 2 === 0 ? ROW_LIGHT_GREEN : 'FFFFFF' }, color: TEXT_DARK, bold: true } },
+        { text: `${listKec.length}`, options: { fill: { color: idx % 2 === 0 ? ROW_LIGHT_GREEN : 'FFFFFF' }, color: TEXT_DARK, align: 'center', bold: true } },
+        { text: statusText, options: { fill: { color: idx % 2 === 0 ? ROW_LIGHT_GREEN : 'FFFFFF' }, color: TEXT_DARK } }
+      ];
+    });
+
+    slidePeta.addTable([sebaranHeader, ...sebaranRows] as any, {
+      x: mapImageData ? 5.25 : 0.5,
+      y: 1.75,
+      w: mapImageData ? 7.58 : 12.33,
+      colW: mapImageData ? [2.1, 0.8, 4.68] : [4.0, 2.5, 5.83],
+      border: { pt: 1, color: '8DC21F' },
+      fontSize: 9
+    });
   });
 
   // Slide Peta Berulang untuk masing-masing kegiatan (1 Slide = 1 Kegiatan + Peta Fokus)
   kegiatanList.forEach((kegiatan, idx) => {
     const sCfg = SEKTOREN_CONFIG[kegiatan.keterangan_sektor];
+    const mapMeta = getMapSlideMeta(kegiatan.bidang);
     const spot = KECAMATAN_MAP_HOTSPOTS[kegiatan.kecamatan] || KECAMATAN_MAP_HOTSPOTS['Tabanan'];
     const slideItem = createBaseSlide(
-      `PETA PERISTIWA INTELIJEN — KEC. ${kegiatan.kecamatan.toUpperCase()} (${idx + 1}/${kegiatanList.length})`,
-      `D.IN.2 (${idx + 1})`
+      `${mapMeta.judulPeta} — KEC. ${kegiatan.kecamatan.toUpperCase()} (${idx + 1}/${kegiatanList.length})`,
+      `${mapMeta.kodePeta} (${idx + 1})`
     );
 
     if (mapImageData) {

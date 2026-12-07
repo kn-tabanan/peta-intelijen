@@ -73,7 +73,7 @@ export const BIDANG_CONFIG: Record<BidangIntelijen, BidangMetadata> = {
   'Sosial, Budaya dan Kemasyarakatan': {
     id: 'Sosial, Budaya dan Kemasyarakatan',
     kodeSlide: 'D.IN.3',
-    judulPapan: 'BIDANG SOSIAL, BUDAYA DAN KEMASYARAKATAN',
+    judulPapan: 'BIDANG SOSIAL BUDAYA & KEMASYARAKATAN',
     deskripsi: 'Peta dinamika ormas, LSM, ketertiban umum, pencegahan konflik horizontal, serta aliran kepercayaan/keagamaan.',
     warnaAksen: '#38BDF8',
     sektorList: [
@@ -98,7 +98,7 @@ export const BIDANG_CONFIG: Record<BidangIntelijen, BidangMetadata> = {
   'Pengamanan dan Pembangunan Strategis': {
     id: 'Pengamanan dan Pembangunan Strategis',
     kodeSlide: 'D.IN.5',
-    judulPapan: 'BIDANG PENGAMANAN DAN PEMBANGUNAN STRATEGIS (PPS)',
+    judulPapan: 'BIDANG PENGAMANAN PEMBANGUNAN STRATEGIS',
     deskripsi: 'Pengawalan dan pengamanan proyek strategis daerah (PSD) dan proyek vital nasional di wilayah Tabanan.',
     warnaAksen: '#EC4899',
     sektorList: [
@@ -116,6 +116,60 @@ export const BIDANG_CONFIG: Record<BidangIntelijen, BidangMetadata> = {
     ]
   }
 };
+
+export type PetaSlideKode = 'D.IN.2' | 'D.IN.3' | 'D.IN.4' | 'D.IN.5' | 'D.IN.6';
+
+export interface PetaBidangMeta {
+  bidang: BidangIntelijen;
+  kodePeta: PetaSlideKode;
+  labelSingkat: string;
+  judulPeta: string;
+}
+
+export const PETA_BIDANG_LIST: PetaBidangMeta[] = [
+  {
+    bidang: 'Ideologi, Politik, Pertahanan dan Keamanan',
+    kodePeta: 'D.IN.2',
+    labelSingkat: 'Bidang Ideologi, Politik, Pertahanan dan Keamanan',
+    judulPeta: 'PETA BIDANG IDEOLOGI, POLITIK, PERTAHANAN DAN KEAMANAN'
+  },
+  {
+    bidang: 'Sosial, Budaya dan Kemasyarakatan',
+    kodePeta: 'D.IN.3',
+    labelSingkat: 'Bidang Sosial Budaya & Kemasyarakatan',
+    judulPeta: 'PETA BIDANG SOSIAL BUDAYA & KEMASYARAKATAN'
+  },
+  {
+    bidang: 'Ekonomi dan Keuangan',
+    kodePeta: 'D.IN.4',
+    labelSingkat: 'Bidang Ekonomi dan Keuangan',
+    judulPeta: 'PETA BIDANG EKONOMI DAN KEUANGAN'
+  },
+  {
+    bidang: 'Pengamanan dan Pembangunan Strategis',
+    kodePeta: 'D.IN.5',
+    labelSingkat: 'Bidang Pengamanan Pembangunan Strategis',
+    judulPeta: 'PETA BIDANG PENGAMANAN PEMBANGUNAN STRATEGIS'
+  },
+  {
+    bidang: 'Teknologi Informasi dan Produksi Intelijen',
+    kodePeta: 'D.IN.6',
+    labelSingkat: 'Bidang Teknologi Informasi dan Produksi Intelijen',
+    judulPeta: 'PETA BIDANG TEKNOLOGI INFORMASI DAN PRODUKSI INTELIJEN'
+  }
+];
+
+export function getMapSlideMeta(bidang?: BidangIntelijen | string | null): PetaBidangMeta {
+  const found = PETA_BIDANG_LIST.find((p) => p.bidang === bidang);
+  return (
+    found || {
+      bidang: 'Ideologi, Politik, Pertahanan dan Keamanan',
+      kodePeta: 'D.IN.2',
+      labelSingkat: 'Semua Sektor Wilayah',
+      judulPeta: 'PETA SEBARAN POTENSI INTELIJEN WILAYAH KABUPATEN TABANAN'
+    }
+  );
+}
 
 export const SEKTOREN_CONFIG: Record<KeteranganSektor, SektorConfig> = {
   'Politik': {
