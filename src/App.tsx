@@ -25,7 +25,7 @@ import GrafikPenkum from './components/GrafikPenkum';
 import GrafikPerkara from './components/GrafikPerkara';
 import FormKegiatan from './components/FormKegiatan';
 import LoginPage from './components/LoginPage';
-import { PrintHeaderA4, PrintSignatureA4 } from './components/PrintHeaderA4';
+import { PrintHeaderA4 } from './components/PrintHeaderA4';
 import PrintA4Modal, { PrintA4Options, PrintOrientation } from './components/PrintA4Modal';
 import PrintFullReportA4 from './components/PrintFullReportA4';
 
@@ -34,7 +34,7 @@ import { exportToPptx } from './services/pptxExportService';
 import { getPerkaraProvider } from './services/perkaraProvider';
 import { KegiatanPeta, PeneranganHukum, PerkaraStatTahun, UserProfile, UserRole } from './types';
 import { BIDANG_CONFIG, BidangIntelijen } from './config/symbols.config';
-import { CheckCircle2, Printer, SlidersHorizontal } from 'lucide-react';
+import { CheckCircle2, Printer, SlidersHorizontal, Presentation } from 'lucide-react';
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
@@ -63,13 +63,10 @@ export default function App() {
   // Toast feedback state
   const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'info' } | null>(null);
 
-  // A4 Print states
+  // A4 Print states (Default format Slide PPT Landscape tanpa TTD)
   const allBidangKeys = Object.keys(BIDANG_CONFIG) as BidangIntelijen[];
-  const getRecommendedOrientation = (tab: string): PrintOrientation => {
-    if (tab === 'tabel-bidang' || tab === 'peta' || tab === 'grafik-penkum' || tab === 'grafik-perkara') {
-      return 'landscape';
-    }
-    return 'portrait';
+  const getRecommendedOrientation = (_tab: string): PrintOrientation => {
+    return 'landscape';
   };
 
   const [showPrintModal, setShowPrintModal] = useState<boolean>(false);
@@ -77,11 +74,11 @@ export default function App() {
   const [perkaraForPrint, setPerkaraForPrint] = useState<PerkaraStatTahun[]>([]);
   const [printOptions, setPrintOptions] = useState<PrintA4Options>({
     scope: 'active',
-    orientation: 'portrait',
+    orientation: 'landscape',
     includeKop: true,
-    includeSignature: true,
     sections: {
       ringkasan: true,
+      peta: true,
       bidangList: allBidangKeys,
       penkum: true,
       perkara: true
@@ -148,10 +145,35 @@ export default function App() {
       setIsPrintingFull(false);
     }
 
-    // Beri jeda singkat agar DOM & @page style terpasang sebelum dialog cetak muncul
-    setTimeout(() => {
-      window.print();
-    }, 150);
+    // Tunggu seluruh gambar (termasuk Peta Tabanan & Simbol Sektor) selesai dimuat sebelum mencetak
+    const waitForImages = async () => {
+      const targetId = opts.scope === 'full' ? 'a4-full-report' : 'a4-active-view';
+      const container = document.getElementById(targetId);
+      if (!container) return;
+      const imgs = Array.from(container.querySelectorAll('img'));
+      await Promise.all(
+        imgs.map(
+          (img) =>
+            new Promise<void>((resolve) => {
+              if (img.complete && img.naturalWidth > 0) {
+                resolve();
+                return;
+              }
+              const done = () => resolve();
+              img.addEventListener('load', done, { once: true });
+              img.addEventListener('error', done, { once: true });
+              setTimeout(done, 1500);
+            })
+        )
+      );
+    };
+
+    requestAnimationFrame(() => {
+      setTimeout(async () => {
+        await waitForImages();
+        window.print();
+      }, 180);
+    });
   };
 
   const handleQuickPrintActive = () => {
@@ -295,7 +317,7 @@ export default function App() {
       showToast(`Slide PPTX berhasil diunduh: ${fileName}`);
     } catch (err: any) {
       console.error('Gagal mengekspor PPTX:', err);
-      alert('Gagal mengekspor PPTX: ' + err.message);
+      showToast('Gagal mengekspor PPTX: ' + err.message, 'info');
     } finally {
       setIsExporting(false);
     }
@@ -357,26 +379,32 @@ export default function App() {
           </div>
         )}
 
-        {/* Compact A4 Print Action Bar (Tidak memenuhi Navbar atas) */}
+        {/* Compact Slide PPT & Print A4 Action Bar (Tidak memenuhi Navbar atas) */}
         <div className="mb-4 bg-[#202D34] border border-[#374853] rounded-lg px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs shadow-sm print:hidden">
           <div className="flex items-center gap-2 text-slate-300">
-            <Printer className="w-4 h-4 text-[#8DC21F] shrink-0" />
+            <Presentation className="w-4 h-4 text-[#8DC21F] shrink-0" />
             <span>
-              Siap Cetak Kertas <strong className="text-white font-mono">A4</strong>
-              <span className="hidden sm:inline text-slate-400">
-                {' '}· Disarankan {getRecommendedOrientation(activeTab) === 'landscape' ? 'Mendatar (Landscape)' : 'Tegak (Portrait)'} untuk tampilan ini
-              </span>
+              Format Slide <strong className="text-white font-mono">PPT / A4 Landscape</strong>
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={isExporting}
+              onClick={handleExportPptx}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#8DC21F] hover:bg-[#9dd824] text-[#1B292F] font-bold transition-colors shadow-sm disabled:opacity-60"
+            >
+              <Presentation className="w-3.5 h-3.5" />
+              <span>{isExporting ? 'Membuat PPT...' : 'Unduh Format PPT (.pptx)'}</span>
+            </button>
             <button
               type="button"
               onClick={handleQuickPrintActive}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#8DC21F] hover:bg-[#9dd824] text-[#1B292F] font-bold transition-colors shadow-sm"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#2B3A42] hover:bg-[#344650] text-slate-100 border border-[#3E525E] font-semibold transition-colors"
             >
-              <Printer className="w-3.5 h-3.5" />
-              <span>Cetak Halaman Ini (A4)</span>
+              <Printer className="w-3.5 h-3.5 text-[#8DC21F]" />
+              <span>Cetak Slide Ini (A4)</span>
             </button>
             <button
               type="button"
@@ -384,7 +412,7 @@ export default function App() {
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#2B3A42] hover:bg-[#344650] text-slate-100 border border-[#3E525E] font-semibold transition-colors"
             >
               <SlidersHorizontal className="w-3.5 h-3.5 text-[#8DC21F]" />
-              <span>Atur & Laporan Lengkap A4</span>
+              <span>Atur & Cetak Semua Slide</span>
             </button>
           </div>
         </div>
@@ -456,13 +484,9 @@ export default function App() {
           {activeTab === 'grafik-perkara' && (
             <GrafikPerkara penkumList={penkumList} userRole={currentUser.role} />
           )}
-
-          {printOptions.includeSignature && (
-            <PrintSignatureA4 printedBy={currentUser.nama_lengkap} />
-          )}
         </div>
 
-        {/* Laporan Lengkap Multi-Halaman A4 (Hanya saat mencetak Laporan Lengkap) */}
+        {/* Laporan Lengkap Multi-Slide A4 (Hanya saat mencetak Semua Slide) */}
         {isPrintingFull && (
           <PrintFullReportA4
             kegiatanList={kegiatanList}
@@ -470,21 +494,21 @@ export default function App() {
             perkaraList={perkaraForPrint}
             orientation={printOptions.orientation}
             includeKop={printOptions.includeKop}
-            includeSignature={printOptions.includeSignature}
             sections={printOptions.sections}
-            printedBy={currentUser.nama_lengkap}
           />
         )}
       </main>
 
-      {/* Modal Pengaturan Cetak A4 */}
+      {/* Modal Pengaturan Cetak A4 & Ekspor PPT */}
       <PrintA4Modal
         isOpen={showPrintModal}
         activeTab={activeTab}
         selectedBidang={selectedBidang}
         defaultOrientation={getRecommendedOrientation(activeTab)}
+        isExportingPptx={isExporting}
         onClose={() => setShowPrintModal(false)}
         onConfirmPrint={triggerPrintA4}
+        onExportPptx={handleExportPptx}
       />
 
       {/* 3. Modal Form Tambah/Ubah Kegiatan SIADIBIBAM */}

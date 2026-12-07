@@ -90,8 +90,8 @@
    ATURAN CETAK KERTAS A4 (210mm x 297mm)
    ========================================================================= */
 @page {
-  size: A4 portrait;
-  margin: 12mm 13mm;
+  size: A4 landscape;
+  margin: 10mm 11mm;
 }
 
 @media print {

@@ -25,6 +25,7 @@ import {
 import { formatTanggalIndonesia, getTriwulan } from '../utils/formatters';
 import { Filter, Layers, Navigation, RotateCcw, MapPin, Eye, Shield, CheckCircle2, Maximize2, X } from 'lucide-react';
 import SimbolSektor from './SimbolSektor';
+import TabananPrintVectorMap from './TabananPrintVectorMap';
 
 interface PetaTabananProps {
   kegiatanList: KegiatanPeta[];
@@ -198,6 +199,7 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
     };
 
     window.addEventListener('resize', handleResize);
+    window.addEventListener('beforeprint', handleResize);
     let resizeObserver: ResizeObserver | null = null;
     if (boardContainerRef.current && typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(() => {
@@ -209,6 +211,7 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
     return () => {
       clearTimeout(timer);
       window.removeEventListener('resize', handleResize);
+      window.removeEventListener('beforeprint', handleResize);
       if (resizeObserver) resizeObserver.disconnect();
     };
   }, [activeKecamatan, activeKecamatanKegiatan, mapMode, rightPanelMode]);
@@ -474,7 +477,7 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
           </div>
 
           {/* Main Display: Map on the Left + Matching Leader Line Cards on the Right */}
-          <div ref={boardContainerRef} className="relative grid grid-cols-1 lg:grid-cols-12 print:grid-cols-12 gap-6 items-stretch min-h-[580px] print:min-h-0 print-avoid-break">
+          <div ref={boardContainerRef} className="relative grid grid-cols-1 lg:grid-cols-12 print:grid-cols-12 gap-6 print:gap-4 items-stretch print:items-start min-h-[580px] print:min-h-0">
             
             {/* SVG Continuous Solid Leader Lines (Menghubungkan titik kecamatan ke kartu secara solid, kontinu, tanpa terpotong) */}
             {leaderLines.length > 0 && (
@@ -532,14 +535,16 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
             )}
 
             {/* Left Section (col-span-7): The Tabanan Map */}
-            <div className="lg:col-span-7 print:col-span-7 relative bg-[#202D34] rounded-lg border border-[#374853] overflow-hidden flex flex-col items-center justify-center p-2 sm:p-4 shadow-inner">
-              <div className="relative w-full max-w-[540px] aspect-[658/742] flex items-center justify-center bg-[#182329] rounded-lg border border-[#32434D] shadow-md overflow-hidden">
+            <div className="lg:col-span-7 print:col-span-7 relative bg-[#202D34] rounded-lg border border-[#374853] overflow-hidden print:overflow-visible flex flex-col items-center justify-center print:block p-2 sm:p-4 print:p-2 shadow-inner">
+              <div className="relative w-full max-w-[540px] print:max-w-full aspect-[658/742] print:aspect-auto flex items-center justify-center print:block bg-[#182329] rounded-lg border border-[#32434D] shadow-md overflow-hidden">
                 
                 {/* Official Tabanan Map Image */}
                 <img
                   src="/peta_tabanan_resmi.png"
                   alt="Peta Wilayah Kabupaten Tabanan"
-                  className="w-full h-full object-contain select-none"
+                  loading="eager"
+                  decoding="sync"
+                  className="w-full h-full print:h-auto block object-contain select-none"
                   onError={(e) => {
                     // Fallback to asset path if needed
                     e.currentTarget.src = '/assets/aistudio/image_237736ac.png';
@@ -612,7 +617,7 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
                     top: `${activeHotspot.y}%`,
                     transform: 'translate(-50%, -50%)'
                   }}
-                  className="absolute z-10 w-12 h-12 rounded-full border-2 border-dashed border-[#8DC21F] animate-spin pointer-events-none"
+                  className="absolute z-10 w-12 h-12 rounded-full border-2 border-dashed border-[#8DC21F] animate-spin pointer-events-none print:hidden"
                   style-animation-duration="10s"
                 />
 
@@ -935,7 +940,7 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
           </div>
 
           {/* Leaflet Container (100% Free OpenStreetMap & GeoJSON Tabanan) */}
-          <div className="relative w-full h-[540px] sm:h-[620px] rounded-lg border-2 border-[#374853] overflow-hidden shadow-2xl bg-[#202D34]">
+          <div className="relative w-full h-[540px] sm:h-[620px] rounded-lg border-2 border-[#374853] overflow-hidden shadow-2xl bg-[#202D34] print:hidden">
             <div ref={mapContainerRef} className="w-full h-full z-0" />
 
             {/* Badge Peta Terbuka Bebas API Key */}
@@ -951,6 +956,12 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
               </div>
             )}
           </div>
+
+          {/* Peta Vektor GeoJSON Resmi khusus untuk Cetakan A4 (Mode Peta Digital) */}
+          <TabananPrintVectorMap
+            kegiatanList={filteredKegiatan}
+            activeKecamatan={activeKecamatan}
+          />
         </div>
       )}
 

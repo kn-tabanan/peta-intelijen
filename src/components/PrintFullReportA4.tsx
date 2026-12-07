@@ -8,10 +8,23 @@
 
 import React from 'react';
 import { KegiatanPeta, PeneranganHukum, PerkaraStatTahun } from '../types';
-import { BIDANG_CONFIG, BidangIntelijen, KECAMATAN_TABANAN, SEKTOREN_CONFIG } from '../config/symbols.config';
+import { BIDANG_CONFIG, BidangIntelijen, KECAMATAN_TABANAN, KecamatanTabanan, SEKTOREN_CONFIG } from '../config/symbols.config';
 import { formatTanggalIndonesia, formatAngka, getTriwulan } from '../utils/formatters';
-import { PrintHeaderA4, PrintSignatureA4 } from './PrintHeaderA4';
+import { PrintHeaderA4 } from './PrintHeaderA4';
 import { FullReportSections, PrintOrientation } from './PrintA4Modal';
+
+const KECAMATAN_MAP_HOTSPOTS: Record<KecamatanTabanan, { x: number; y: number }> = {
+  Pupuan: { x: 33, y: 25 },
+  Baturiti: { x: 80, y: 25 },
+  Penebel: { x: 67, y: 45 },
+  Marga: { x: 77, y: 57 },
+  'Selemadeg Barat': { x: 23, y: 58 },
+  Selemadeg: { x: 42, y: 56 },
+  'Selemadeg Timur': { x: 48, y: 62 },
+  Kerambitan: { x: 53, y: 74 },
+  Tabanan: { x: 67.5, y: 74 },
+  Kediri: { x: 65, y: 83 }
+};
 
 interface PrintFullReportA4Props {
   kegiatanList: KegiatanPeta[];
@@ -19,9 +32,7 @@ interface PrintFullReportA4Props {
   perkaraList: PerkaraStatTahun[];
   orientation: PrintOrientation;
   includeKop: boolean;
-  includeSignature: boolean;
   sections: FullReportSections;
-  printedBy?: string;
 }
 
 export const PrintFullReportA4: React.FC<PrintFullReportA4Props> = ({
@@ -30,9 +41,7 @@ export const PrintFullReportA4: React.FC<PrintFullReportA4Props> = ({
   perkaraList,
   orientation,
   includeKop,
-  includeSignature,
-  sections,
-  printedBy
+  sections
 }) => {
   const allBidang = Object.keys(BIDANG_CONFIG) as BidangIntelijen[];
   const selectedBidangList = allBidang.filter((b) => sections.bidangList.includes(b));
@@ -157,6 +166,84 @@ export const PrintFullReportA4: React.FC<PrintFullReportA4Props> = ({
                       </td>
                     </tr>
                   ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 1B. PETA WILAYAH KABUPATEN TABANAN (SLIDE D.IN.2) */}
+      {sections.peta && (
+        <section className={nextPageBreakClass()}>
+          {includeKop && (
+            <PrintHeaderA4
+              judulDokumen="PETA SEBARAN POTENSI INTELIJEN WILAYAH KABUPATEN TABANAN"
+              kodeSlide="SLIDE D.IN.2"
+              subJudul="Pemetaan 10 Kecamatan Wilayah Hukum Kejaksaan Negeri Tabanan"
+              orientasi={orientation}
+            />
+          )}
+
+          <div className="grid grid-cols-12 gap-4 items-start print-avoid-break">
+            <div className="col-span-7 border border-slate-400 rounded-lg p-2 bg-slate-50">
+              <div className="relative w-full">
+                <img
+                  src="/peta_tabanan_resmi.png"
+                  alt="Peta Wilayah Kabupaten Tabanan"
+                  loading="eager"
+                  decoding="sync"
+                  className="w-full h-auto block"
+                />
+                {Object.entries(KECAMATAN_MAP_HOTSPOTS).map(([kecName, spot]) => {
+                  const count = kegiatanList.filter((k) => k.kecamatan === kecName).length;
+                  return (
+                    <div
+                      key={kecName}
+                      style={{
+                        left: `${spot.x}%`,
+                        top: `${spot.y}%`,
+                        transform: 'translate(-50%, -50%)'
+                      }}
+                      className={`absolute w-5 h-5 rounded-full flex items-center justify-center border font-mono text-[8.5px] font-bold ${
+                        count > 0
+                          ? 'bg-[#8DC21F] text-[#1B292F] border-slate-900'
+                          : 'bg-slate-800 text-white border-white'
+                      }`}
+                    >
+                      {count}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="col-span-5 space-y-2">
+              <table className="w-full border-collapse border border-slate-400 text-[10px]">
+                <thead>
+                  <tr className="bg-[#8DC21F] text-[#1B292F] font-bold">
+                    <th className="border border-slate-500 px-2 py-1 text-left">KECAMATAN</th>
+                    <th className="border border-slate-500 px-2 py-1 text-center w-16">KEGIATAN</th>
+                    <th className="border border-slate-500 px-2 py-1 text-left">STATUS</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {KECAMATAN_TABANAN.map((kec, idx) => {
+                    const items = kegiatanList.filter((k) => k.kecamatan === kec);
+                    return (
+                      <tr key={kec} className={idx % 2 === 0 ? 'bg-[#DCE9D0]' : 'bg-white'}>
+                        <td className="border border-slate-400 px-2 py-1 font-semibold">
+                          Kec. {kec}
+                        </td>
+                        <td className="border border-slate-400 px-2 py-1 text-center font-mono font-bold">
+                          {items.length}
+                        </td>
+                        <td className="border border-slate-400 px-2 py-1 text-[9.5px]">
+                          {items.length > 0 ? items[0].keterangan_sektor : 'Kondusif (Nihil)'}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -444,9 +531,6 @@ export const PrintFullReportA4: React.FC<PrintFullReportA4Props> = ({
           </p>
         </section>
       )}
-
-      {/* Tanda tangan resmi di halaman terakhir */}
-      {includeSignature && <PrintSignatureA4 printedBy={printedBy} />}
     </div>
   );
 };

@@ -1,21 +1,59 @@
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
- * 
+ *
  * PPTX Export Service menggunakan pptxgenjs
- * Menghasilkan deck presentasi resmi dengan tata letak meniru papan peta fisik asli:
- * - Slide Cover Papan Data Intelijen
- * - Slide Tabel per Bidang (D.IN.1, D.IN.3, D.IN.4, D.IN.5, D.IN.6)
- * - Slide Peta dan Sebaran Wilayah (D.IN.2)
+ * Menghasilkan deck presentasi resmi format Papan Peta Intelijen Kejaksaan Negeri Tabanan:
+ * - Slide Cover Papan Data Intelijen (dengan Lambang Kejaksaan RI)
+ * - Slide Tabel SIADIBIBAM per Bidang (D.IN.1, D.IN.3, D.IN.4, D.IN.5, D.IN.6)
+ * - Slide Peta Wilayah Kabupaten Tabanan & Sebaran 10 Kecamatan (D.IN.2)
  * - Slide Penerangan & Penyuluhan Hukum (D.IN.7 - D.IN.8)
  * - Slide Grafik Capaian Penkum & Luhkum (D.IN.9)
- * - Slide Grafik Perkara Kejari Tabanan (D.IN.11)
+ * - Slide Grafik & Summary Perkara 5 Tahun Kejari Tabanan (D.IN.11)
  */
 
 import PptxGenJS from 'pptxgenjs';
 import { KegiatanPeta, PeneranganHukum, PerkaraStatTahun } from '../types';
-import { BIDANG_CONFIG, SEKTOREN_CONFIG, KECAMATAN_TABANAN, BidangIntelijen } from '../config/symbols.config';
+import {
+  BIDANG_CONFIG,
+  SEKTOREN_CONFIG,
+  KECAMATAN_TABANAN,
+  KecamatanTabanan,
+  BidangIntelijen
+} from '../config/symbols.config';
 import { formatTanggalIndonesia } from '../utils/formatters';
+import kejaksaanEmblem from '../assets/images/kejaksaan_emblem_1793884752383.jpg';
+
+const KECAMATAN_MAP_HOTSPOTS: Record<KecamatanTabanan, { x: number; y: number }> = {
+  Pupuan: { x: 33, y: 25 },
+  Baturiti: { x: 80, y: 25 },
+  Penebel: { x: 67, y: 45 },
+  Marga: { x: 77, y: 57 },
+  'Selemadeg Barat': { x: 23, y: 58 },
+  Selemadeg: { x: 42, y: 56 },
+  'Selemadeg Timur': { x: 48, y: 62 },
+  Kerambitan: { x: 53, y: 74 },
+  Tabanan: { x: 67.5, y: 74 },
+  Kediri: { x: 65, y: 83 }
+};
+
+async function fetchAssetAsDataUrl(url: string): Promise<string | null> {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    return await new Promise<string | null>((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        resolve(typeof reader.result === 'string' ? reader.result : null);
+      };
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
 
 export async function exportToPptx(params: {
   kegiatanList: KegiatanPeta[];
@@ -23,51 +61,68 @@ export async function exportToPptx(params: {
   perkaraList: PerkaraStatTahun[];
   tahun?: number;
 }) {
-  const { kegiatanList, penkumList, perkaraList, tahun = 2025 } = params;
+  const { kegiatanList, penkumList, perkaraList, tahun = new Date().getFullYear() } = params;
   const pptx = new PptxGenJS();
 
   // Layout 16:9 Widescreen standard
   pptx.layout = 'LAYOUT_16x9';
 
   // Tema Warna Papan Peta Asli
-  const BG_COLOR = '2B3A42'; // Latar gelap kebiruan papan peta
-  const ACCENT_GREEN = '8DC21F'; // Hijau khas Kejaksaan RI
-  const ROW_LIGHT_GREEN = 'DCE9D0'; // Baris hijau muda
+  const BG_COLOR = '2B3A42';
+  const ACCENT_GREEN = '8DC21F';
+  const ROW_LIGHT_GREEN = 'DCE9D0';
   const TEXT_WHITE = 'FFFFFF';
   const TEXT_DARK = '1A202C';
+
+  // Preload gambar peta resmi & emblem Kejaksaan agar tertanam permanen di PPTX
+  const [mapImageData, emblemImageData] = await Promise.all([
+    fetchAssetAsDataUrl('/peta_tabanan_resmi.png'),
+    fetchAssetAsDataUrl(kejaksaanEmblem)
+  ]);
 
   // Helper membuat slide dengan kop resmi Kejaksaan
   const createBaseSlide = (slideTitle: string, kodeSlide: string) => {
     const slide = pptx.addSlide();
     slide.background = { color: BG_COLOR };
 
-    // Header Bar Hijau
+    // Header Bar
     slide.addShape(pptx.ShapeType.rect, {
       x: 0.5,
-      y: 0.35,
+      y: 0.3,
       w: 12.33,
-      h: 0.9,
+      h: 0.85,
       fill: { color: '202D34' },
       line: { color: ACCENT_GREEN, width: 2 }
     });
 
-    // Teks Logo & Satuan Kerja
-    slide.addText('KEJAKSAAN REPUBLIK INDONESIA', {
-      x: 0.7,
-      y: 0.45,
-      w: 8.0,
-      h: 0.3,
+    if (emblemImageData) {
+      slide.addImage({
+        data: emblemImageData,
+        x: 0.62,
+        y: 0.4,
+        w: 0.62,
+        h: 0.62
+      });
+    }
+
+    const textStartX = emblemImageData ? 1.38 : 0.7;
+
+    slide.addText('KEJAKSAAN REPUBLIK INDONESIA · KEJAKSAAN TINGGI BALI', {
+      x: textStartX,
+      y: 0.4,
+      w: 8.5,
+      h: 0.28,
       fontFace: 'Arial',
-      fontSize: 10,
+      fontSize: 9.5,
       color: ACCENT_GREEN,
       bold: true
     });
 
-    slide.addText(`KEJAKSAAN NEGERI TABANAN - SEKSI INTELIJEN`, {
-      x: 0.7,
-      y: 0.7,
-      w: 8.0,
-      h: 0.4,
+    slide.addText('KEJAKSAAN NEGERI TABANAN — SEKSI INTELIJEN', {
+      x: textStartX,
+      y: 0.66,
+      w: 8.5,
+      h: 0.36,
       fontFace: 'Arial',
       fontSize: 13,
       color: TEXT_WHITE,
@@ -76,44 +131,44 @@ export async function exportToPptx(params: {
 
     // Kode Papan Slide di pojok kanan (contoh: D.IN.1)
     slide.addShape(pptx.ShapeType.rect, {
-      x: 11.2,
-      y: 0.45,
-      w: 1.4,
-      h: 0.65,
-      fill: { color: ACCENT_GREEN },
-      align: 'center'
+      x: 11.15,
+      y: 0.42,
+      w: 1.5,
+      h: 0.6,
+      fill: { color: ACCENT_GREEN }
     });
 
     slide.addText(kodeSlide, {
-      x: 11.2,
-      y: 0.48,
-      w: 1.4,
-      h: 0.6,
+      x: 11.15,
+      y: 0.44,
+      w: 1.5,
+      h: 0.56,
       fontFace: 'Arial',
-      fontSize: 14,
+      fontSize: 13,
       color: '1B292F',
       bold: true,
-      align: 'center'
+      align: 'center',
+      valign: 'middle'
     });
 
     // Judul Papan Slide
     slide.addText(slideTitle.toUpperCase(), {
       x: 0.5,
-      y: 1.35,
+      y: 1.25,
       w: 12.33,
-      h: 0.45,
+      h: 0.42,
       fontFace: 'Arial',
-      fontSize: 15,
+      fontSize: 14,
       color: ACCENT_GREEN,
       bold: true
     });
 
     // Footer Papan
-    slide.addText(`Papan Data Peta Intelijen Kabupaten Tabanan · Klasifikasi: RAHASIA / TERBATAS`, {
+    slide.addText('Papan Data Peta Intelijen Kejaksaan Negeri Tabanan (D.IN.1 s.d. D.IN.11)', {
       x: 0.5,
-      y: 7.1,
-      w: 9.0,
-      h: 0.3,
+      y: 7.12,
+      w: 12.33,
+      h: 0.28,
       fontFace: 'Arial',
       fontSize: 9,
       color: '94A3B8'
@@ -130,20 +185,30 @@ export async function exportToPptx(params: {
 
   slideCover.addShape(pptx.ShapeType.rect, {
     x: 0.8,
-    y: 0.8,
+    y: 0.7,
     w: 11.73,
-    h: 5.9,
+    h: 6.1,
     fill: { color: '202D34' },
     line: { color: ACCENT_GREEN, width: 3 }
   });
 
+  if (emblemImageData) {
+    slideCover.addImage({
+      data: emblemImageData,
+      x: 6.04,
+      y: 0.95,
+      w: 1.25,
+      h: 1.25
+    });
+  }
+
   slideCover.addText('KEJAKSAAN REPUBLIK INDONESIA\nKEJAKSAAN TINGGI BALI\nKEJAKSAAN NEGERI TABANAN', {
     x: 1.2,
-    y: 1.3,
+    y: emblemImageData ? 2.3 : 1.3,
     w: 11.0,
-    h: 1.2,
+    h: 1.1,
     fontFace: 'Arial',
-    fontSize: 16,
+    fontSize: 15,
     color: ACCENT_GREEN,
     bold: true,
     align: 'center'
@@ -151,34 +216,34 @@ export async function exportToPptx(params: {
 
   slideCover.addText('PAPAN DATA PETA INTELIJEN\n(D.IN.1 s.d. D.IN.11)', {
     x: 1.2,
-    y: 2.7,
+    y: emblemImageData ? 3.55 : 2.7,
     w: 11.0,
-    h: 1.5,
+    h: 1.3,
     fontFace: 'Arial',
-    fontSize: 28,
+    fontSize: 27,
     color: TEXT_WHITE,
     bold: true,
     align: 'center'
   });
 
-  slideCover.addText(`KABUPATEN TABANAN - PROVINSI BALI\nTAHUN ANGGARAN ${tahun}`, {
+  slideCover.addText(`KABUPATEN TABANAN · PROVINSI BALI · TAHUN ${tahun}`, {
     x: 1.2,
-    y: 4.4,
+    y: emblemImageData ? 5.0 : 4.4,
     w: 11.0,
-    h: 0.8,
+    h: 0.6,
     fontFace: 'Arial',
     fontSize: 14,
     color: ROW_LIGHT_GREEN,
     align: 'center'
   });
 
-  slideCover.addText('SEKSI INTELIJEN KEJAKSAAN NEGERI TABANAN\nJL. PAHLAWAN NO. 1 TABANAN, BALI', {
+  slideCover.addText('SEKSI INTELIJEN KEJAKSAAN NEGERI TABANAN · JL. PAHLAWAN NO. 1 TABANAN, BALI', {
     x: 1.2,
-    y: 5.4,
+    y: 5.85,
     w: 11.0,
-    h: 0.6,
+    h: 0.45,
     fontFace: 'Arial',
-    fontSize: 11,
+    fontSize: 10.5,
     color: '94A3B8',
     align: 'center'
   });
@@ -196,10 +261,9 @@ export async function exportToPptx(params: {
 
   daftarBidang.forEach((bidangKey) => {
     const bConfig = BIDANG_CONFIG[bidangKey];
-    const items = kegiatanList.filter(k => k.bidang === bidangKey);
+    const items = kegiatanList.filter((k) => k.bidang === bidangKey);
     const slide = createBaseSlide(bConfig.judulPapan, bConfig.kodeSlide);
 
-    // Format Header Tabel Persis Papan Peta Asli
     const tableHeader = [
       { text: 'NO', options: { bold: true, fill: { color: ACCENT_GREEN }, color: '1B292F', align: 'center' } },
       { text: 'SIMBOL SEKTOR', options: { bold: true, fill: { color: ACCENT_GREEN }, color: '1B292F', align: 'center' } },
@@ -207,42 +271,51 @@ export async function exportToPptx(params: {
       { text: 'KETERANGAN & WILAYAH', options: { bold: true, fill: { color: ACCENT_GREEN }, color: '1B292F' } }
     ];
 
-    const tableRows = items.length > 0 ? items.map((item, idx) => {
-      const sCfg = SEKTOREN_CONFIG[item.keterangan_sektor];
-      const isEven = idx % 2 === 0;
-      const rowBg = isEven ? ROW_LIGHT_GREEN : 'FFFFFF';
-      const textColor = TEXT_DARK;
+    const tableRows =
+      items.length > 0
+        ? items.map((item, idx) => {
+            const sCfg = SEKTOREN_CONFIG[item.keterangan_sektor];
+            const isEven = idx % 2 === 0;
+            const rowBg = isEven ? ROW_LIGHT_GREEN : 'FFFFFF';
+            const textColor = TEXT_DARK;
 
-      const uraianLengkap = [
-        item.uraian,
-        ...(item.poin_tambahan || []).map((pt, pIdx) => `${pIdx + 1}. ${pt}`)
-      ].join('\n');
+            const uraianLengkap = [
+              item.uraian,
+              ...(item.poin_tambahan || []).map((pt, pIdx) => `${pIdx + 1}. ${pt}`)
+            ].join('\n');
 
-      const keteranganText = [
-        `Kecamatan: ${item.kecamatan}`,
-        `Waktu: ${item.waktu}`,
-        `Tanggal: ${formatTanggalIndonesia(item.tanggal)}`,
-        `Tempat: ${item.tempat}`
-      ].join('\n');
+            const keteranganText = [
+              `Kecamatan: ${item.kecamatan}`,
+              `Waktu: ${item.waktu}`,
+              `Tanggal: ${formatTanggalIndonesia(item.tanggal)}`,
+              `Tempat: ${item.tempat}`
+            ].join('\n');
 
-      return [
-        { text: String(idx + 1), options: { fill: { color: rowBg }, color: textColor, align: 'center', bold: true } },
-        { text: `${sCfg?.kodeHuruf || 'SEK'}\n[${sCfg?.labelPendek || item.keterangan_sektor}]`, options: { fill: { color: rowBg }, color: textColor, align: 'center', bold: true } },
-        { text: uraianLengkap, options: { fill: { color: rowBg }, color: textColor, fontSize: 10 } },
-        { text: keteranganText, options: { fill: { color: rowBg }, color: textColor, fontSize: 9 } }
-      ];
-    }) : [
-      [
-        { text: '1', options: { fill: { color: ROW_LIGHT_GREEN }, color: TEXT_DARK, align: 'center' } },
-        { text: '-', options: { fill: { color: ROW_LIGHT_GREEN }, color: TEXT_DARK, align: 'center' } },
-        { text: 'Nihil / Belum ada catatan peristiwa menonjol pada triwulan berjalan.', options: { fill: { color: ROW_LIGHT_GREEN }, color: TEXT_DARK, italic: true } },
-        { text: 'Kabupaten Tabanan', options: { fill: { color: ROW_LIGHT_GREEN }, color: TEXT_DARK } }
-      ]
-    ];
+            return [
+              { text: String(idx + 1), options: { fill: { color: rowBg }, color: textColor, align: 'center', bold: true } },
+              {
+                text: `${sCfg?.kodeHuruf || 'SEK'}\n[${sCfg?.labelPendek || item.keterangan_sektor}]`,
+                options: { fill: { color: rowBg }, color: textColor, align: 'center', bold: true }
+              },
+              { text: uraianLengkap, options: { fill: { color: rowBg }, color: textColor, fontSize: 10 } },
+              { text: keteranganText, options: { fill: { color: rowBg }, color: textColor, fontSize: 9 } }
+            ];
+          })
+        : [
+            [
+              { text: '1', options: { fill: { color: ROW_LIGHT_GREEN }, color: TEXT_DARK, align: 'center' } },
+              { text: '-', options: { fill: { color: ROW_LIGHT_GREEN }, color: TEXT_DARK, align: 'center' } },
+              {
+                text: 'Nihil / Belum ada catatan peristiwa menonjol pada triwulan berjalan.',
+                options: { fill: { color: ROW_LIGHT_GREEN }, color: TEXT_DARK, italic: true }
+              },
+              { text: 'Kabupaten Tabanan', options: { fill: { color: ROW_LIGHT_GREEN }, color: TEXT_DARK } }
+            ]
+          ];
 
     slide.addTable([tableHeader, ...tableRows] as any, {
       x: 0.5,
-      y: 1.9,
+      y: 1.75,
       w: 12.33,
       colW: [0.6, 1.8, 7.33, 2.6],
       border: { pt: 1, color: '8DC21F' },
@@ -252,39 +325,93 @@ export async function exportToPptx(params: {
   });
 
   // ===========================================================================
-  // SLIDE 7: PETA & SEBARAN WILAYAH (D.IN.2 GABUNGAN)
+  // SLIDE 7: PETA & SEBARAN WILAYAH (D.IN.2 DENGAN GAMBAR PETA TABANAN RESMI)
   // ===========================================================================
   const slidePeta = createBaseSlide('PETA SEBARAN POTENSI WILAYAH KABUPATEN TABANAN', 'D.IN.2');
 
-  // Ringkasan per kecamatan
+  if (mapImageData) {
+    const mapX = 0.5;
+    const mapY = 1.75;
+    const mapW = 4.45;
+    const mapH = 5.02; // Rasio 658/742
+
+    slidePeta.addShape(pptx.ShapeType.rect, {
+      x: mapX - 0.05,
+      y: mapY - 0.05,
+      w: mapW + 0.1,
+      h: mapH + 0.1,
+      fill: { color: '182329' },
+      line: { color: ACCENT_GREEN, width: 1.5 }
+    });
+
+    slidePeta.addImage({
+      data: mapImageData,
+      x: mapX,
+      y: mapY,
+      w: mapW,
+      h: mapH
+    });
+
+    // Titik marker 10 kecamatan di atas peta
+    Object.entries(KECAMATAN_MAP_HOTSPOTS).forEach(([kecName, spot]) => {
+      const count = kegiatanList.filter((k) => k.kecamatan === kecName).length;
+      const dotSize = 0.24;
+      const dotX = mapX + (spot.x / 100) * mapW - dotSize / 2;
+      const dotY = mapY + (spot.y / 100) * mapH - dotSize / 2;
+
+      slidePeta.addShape(pptx.ShapeType.ellipse, {
+        x: dotX,
+        y: dotY,
+        w: dotSize,
+        h: dotSize,
+        fill: { color: count > 0 ? ACCENT_GREEN : '1E293B' },
+        line: { color: 'FFFFFF', width: 1 }
+      });
+
+      slidePeta.addText(String(count), {
+        x: dotX,
+        y: dotY,
+        w: dotSize,
+        h: dotSize,
+        fontFace: 'Arial',
+        fontSize: 7.5,
+        bold: true,
+        color: count > 0 ? '1B292F' : 'FFFFFF',
+        align: 'center',
+        valign: 'middle'
+      });
+    });
+  }
+
+  // Tabel sebaran 10 kecamatan di sisi kanan peta
   const sebaranHeader = [
     { text: 'KECAMATAN', options: { bold: true, fill: { color: ACCENT_GREEN }, color: '1B292F' } },
-    { text: 'JUMLAH KEGIATAN', options: { bold: true, fill: { color: ACCENT_GREEN }, color: '1B292F', align: 'center' } },
+    { text: 'JML', options: { bold: true, fill: { color: ACCENT_GREEN }, color: '1B292F', align: 'center' } },
     { text: 'SEKTOR DOMINAN', options: { bold: true, fill: { color: ACCENT_GREEN }, color: '1B292F' } }
   ];
 
   const sebaranRows = KECAMATAN_TABANAN.map((kec, idx) => {
-    const listKec = kegiatanList.filter(k => k.kecamatan === kec);
+    const listKec = kegiatanList.filter((k) => k.kecamatan === kec);
     const sektorFreq: Record<string, number> = {};
-    listKec.forEach(k => {
+    listKec.forEach((k) => {
       sektorFreq[k.keterangan_sektor] = (sektorFreq[k.keterangan_sektor] || 0) + 1;
     });
     const dominan = Object.entries(sektorFreq).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Kondusif';
 
     return [
       { text: `${idx + 1}. ${kec}`, options: { fill: { color: idx % 2 === 0 ? ROW_LIGHT_GREEN : 'FFFFFF' }, color: TEXT_DARK, bold: true } },
-      { text: `${listKec.length} Kejadian`, options: { fill: { color: idx % 2 === 0 ? ROW_LIGHT_GREEN : 'FFFFFF' }, color: TEXT_DARK, align: 'center' } },
+      { text: `${listKec.length}`, options: { fill: { color: idx % 2 === 0 ? ROW_LIGHT_GREEN : 'FFFFFF' }, color: TEXT_DARK, align: 'center', bold: true } },
       { text: dominan, options: { fill: { color: idx % 2 === 0 ? ROW_LIGHT_GREEN : 'FFFFFF' }, color: TEXT_DARK } }
     ];
   });
 
   slidePeta.addTable([sebaranHeader, ...sebaranRows] as any, {
-    x: 0.5,
-    y: 1.9,
-    w: 12.33,
-    colW: [4.0, 3.0, 5.33],
+    x: mapImageData ? 5.25 : 0.5,
+    y: 1.75,
+    w: mapImageData ? 7.58 : 12.33,
+    colW: mapImageData ? [2.3, 0.9, 4.38] : [4.0, 2.5, 5.83],
     border: { pt: 1, color: '8DC21F' },
-    fontSize: 10
+    fontSize: 9.5
   });
 
   // ===========================================================================
@@ -300,23 +427,22 @@ export async function exportToPptx(params: {
     { text: 'PESERTA', options: { bold: true, fill: { color: ACCENT_GREEN }, color: '1B292F', align: 'center' } }
   ];
 
-  const penkumRows = penkumList.map((p, idx) => {
-    return [
-      { text: `Triwulan ${p.triwulan}`, options: { fill: { color: idx % 2 === 0 ? ROW_LIGHT_GREEN : 'FFFFFF' }, color: TEXT_DARK, align: 'center', bold: true } },
-      { text: p.jenis, options: { fill: { color: idx % 2 === 0 ? ROW_LIGHT_GREEN : 'FFFFFF' }, color: TEXT_DARK, align: 'center', bold: true } },
-      { text: (p.tema || []).join('; '), options: { fill: { color: idx % 2 === 0 ? ROW_LIGHT_GREEN : 'FFFFFF' }, color: TEXT_DARK } },
-      { text: `${formatTanggalIndonesia(p.tanggal)}\n${p.tempat} (${p.kecamatan})`, options: { fill: { color: idx % 2 === 0 ? ROW_LIGHT_GREEN : 'FFFFFF' }, color: TEXT_DARK, fontSize: 9 } },
-      { text: `${p.jumlah_peserta} Orang`, options: { fill: { color: idx % 2 === 0 ? ROW_LIGHT_GREEN : 'FFFFFF' }, color: TEXT_DARK, align: 'center', bold: true } }
-    ];
-  });
+  const penkumRows = penkumList.map((p, idx) => [
+    { text: `Triwulan ${p.triwulan}`, options: { fill: { color: idx % 2 === 0 ? ROW_LIGHT_GREEN : 'FFFFFF' }, color: TEXT_DARK, align: 'center', bold: true } },
+    { text: p.jenis, options: { fill: { color: idx % 2 === 0 ? ROW_LIGHT_GREEN : 'FFFFFF' }, color: TEXT_DARK, align: 'center', bold: true } },
+    { text: (p.tema || []).join('; '), options: { fill: { color: idx % 2 === 0 ? ROW_LIGHT_GREEN : 'FFFFFF' }, color: TEXT_DARK } },
+    { text: `${formatTanggalIndonesia(p.tanggal)}\n${p.tempat} (${p.kecamatan})`, options: { fill: { color: idx % 2 === 0 ? ROW_LIGHT_GREEN : 'FFFFFF' }, color: TEXT_DARK, fontSize: 9 } },
+    { text: `${p.jumlah_peserta} Orang`, options: { fill: { color: idx % 2 === 0 ? ROW_LIGHT_GREEN : 'FFFFFF' }, color: TEXT_DARK, align: 'center', bold: true } }
+  ]);
 
   slidePenkum.addTable([penkumHeader, ...penkumRows] as any, {
     x: 0.5,
-    y: 1.9,
+    y: 1.75,
     w: 12.33,
     colW: [1.6, 1.2, 5.0, 3.0, 1.53],
     border: { pt: 1, color: '8DC21F' },
-    fontSize: 10
+    fontSize: 10,
+    autoPage: true
   });
 
   // ===========================================================================
@@ -324,38 +450,27 @@ export async function exportToPptx(params: {
   // ===========================================================================
   const slideGrafikPenkum = createBaseSlide('GRAFIK PENERANGAN DAN PENYULUHAN HUKUM PER TRIWULAN', 'D.IN.9');
 
-  // Hitung agregat per triwulan
-  const twAgg = [1, 2, 3, 4].map(tw => {
-    const items = penkumList.filter(p => p.triwulan === tw);
-    const penkumCount = items.filter(p => p.jenis === 'Penkum').length;
-    const luhkumCount = items.filter(p => p.jenis === 'Luhkum').length;
-    const target = 1;
-    return { tw: `Triwulan ${tw}`, target, penkum: penkumCount, luhkum: luhkumCount };
+  const twAgg = [1, 2, 3, 4].map((tw) => {
+    const items = penkumList.filter((p) => p.triwulan === tw);
+    return {
+      tw: `Triwulan ${tw}`,
+      target: 1,
+      penkum: items.filter((p) => p.jenis === 'Penkum').length,
+      luhkum: items.filter((p) => p.jenis === 'Luhkum').length
+    };
   });
 
   const chartDataPenkum = [
-    {
-      name: 'Target',
-      labels: twAgg.map(t => t.tw),
-      values: twAgg.map(t => t.target)
-    },
-    {
-      name: 'Realisasi Penkum',
-      labels: twAgg.map(t => t.tw),
-      values: twAgg.map(t => t.penkum)
-    },
-    {
-      name: 'Realisasi Luhkum',
-      labels: twAgg.map(t => t.tw),
-      values: twAgg.map(t => t.luhkum)
-    }
+    { name: 'Target', labels: twAgg.map((t) => t.tw), values: twAgg.map((t) => t.target) },
+    { name: 'Realisasi Penkum', labels: twAgg.map((t) => t.tw), values: twAgg.map((t) => t.penkum) },
+    { name: 'Realisasi Luhkum', labels: twAgg.map((t) => t.tw), values: twAgg.map((t) => t.luhkum) }
   ];
 
   slideGrafikPenkum.addChart(pptx.ChartType.bar, chartDataPenkum, {
-    x: 1.0,
-    y: 2.0,
-    w: 11.33,
-    h: 4.8,
+    x: 0.8,
+    y: 1.85,
+    w: 11.73,
+    h: 5.0,
     barDir: 'col',
     chartColors: ['38BDF8', '8DC21F', 'F59E0B'],
     showLegend: true,
@@ -365,41 +480,70 @@ export async function exportToPptx(params: {
   });
 
   // ===========================================================================
-  // SLIDE 10: GRAFIK STATISTIK PERKARA (D.IN.11)
+  // SLIDE 10: GRAFIK & TABEL SUMMARY PERKARA 5 TAHUN (D.IN.11)
   // ===========================================================================
-  const slideGrafikPerkara = createBaseSlide('GRAFIK REKAPITULASI PENANGANAN PERKARA', 'D.IN.11');
+  const slideGrafikPerkara = createBaseSlide('GRAFIK & SUMMARY PENANGANAN PERKARA (5 TAHUN)', 'D.IN.11');
 
-  // Chart data korupsi & narkotika
-  const tahunLabels = perkaraList.map(p => String(p.tahun));
+  const tahunLabels = perkaraList.map((p) => String(p.tahun));
   const chartDataPerkara = [
-    {
-      name: 'Korupsi (Tut)',
-      labels: tahunLabels,
-      values: perkaraList.map(p => p.korupsi.tut)
-    },
-    {
-      name: 'Narkotika (Tut)',
-      labels: tahunLabels,
-      values: perkaraList.map(p => p.narkotika.tut)
-    },
-    {
-      name: 'Perhatian Masyarakat (Tut)',
-      labels: tahunLabels,
-      values: perkaraList.map(p => p.perhatianMasyarakat.tut)
-    }
+    { name: 'Korupsi (Tut)', labels: tahunLabels, values: perkaraList.map((p) => p.korupsi.tut) },
+    { name: 'Narkotika (Tut)', labels: tahunLabels, values: perkaraList.map((p) => p.narkotika.tut) },
+    { name: 'Terorisme (Tut)', labels: tahunLabels, values: perkaraList.map((p) => p.terorisme.tut) },
+    { name: 'Perhatian Masyarakat (Tut)', labels: tahunLabels, values: perkaraList.map((p) => p.perhatianMasyarakat.tut) }
   ];
 
   slideGrafikPerkara.addChart(pptx.ChartType.bar, chartDataPerkara, {
-    x: 1.0,
-    y: 2.0,
-    w: 11.33,
-    h: 4.8,
+    x: 0.5,
+    y: 1.75,
+    w: 12.33,
+    h: 2.95,
     barDir: 'col',
-    chartColors: ['EF4444', '10B981', '38BDF8'],
+    chartColors: ['EF4444', '10B981', 'A855F7', '38BDF8'],
     showLegend: true,
     legendPos: 't',
     showValue: true,
     plotArea: { fill: { color: '202D34' } }
+  });
+
+  // Tabel ringkasan angka di bawah grafik perkara
+  const perkaraHeader = [
+    { text: 'TAHUN', options: { bold: true, fill: { color: ACCENT_GREEN }, color: '1B292F', align: 'center' } },
+    { text: 'TIPIKOR (Lid/DikJ/DikP/Tut)', options: { bold: true, fill: { color: ACCENT_GREEN }, color: '1B292F', align: 'center' } },
+    { text: 'NARKOTIKA (SPDP/T1/T2/Tut)', options: { bold: true, fill: { color: ACCENT_GREEN }, color: '1B292F', align: 'center' } },
+    { text: 'TERORISME (SPDP/T1/T2/Tut)', options: { bold: true, fill: { color: ACCENT_GREEN }, color: '1B292F', align: 'center' } },
+    { text: 'PERHATIAN MASYARAKAT', options: { bold: true, fill: { color: ACCENT_GREEN }, color: '1B292F', align: 'center' } }
+  ];
+
+  const perkaraRows = perkaraList.map((r, idx) => {
+    const bg = idx % 2 === 0 ? ROW_LIGHT_GREEN : 'FFFFFF';
+    return [
+      { text: String(r.tahun), options: { fill: { color: bg }, color: TEXT_DARK, align: 'center', bold: true } },
+      {
+        text: `${r.korupsi.lid} / ${r.korupsi.dikKejaksaan} / ${r.korupsi.dikKepolisian} / ${r.korupsi.tut}`,
+        options: { fill: { color: bg }, color: TEXT_DARK, align: 'center' }
+      },
+      {
+        text: `${r.narkotika.spdp} / ${r.narkotika.tahap1} / ${r.narkotika.tahap2} / ${r.narkotika.tut}`,
+        options: { fill: { color: bg }, color: TEXT_DARK, align: 'center' }
+      },
+      {
+        text: `${r.terorisme.spdp} / ${r.terorisme.tahap1} / ${r.terorisme.tahap2} / ${r.terorisme.tut}`,
+        options: { fill: { color: bg }, color: TEXT_DARK, align: 'center' }
+      },
+      {
+        text: `${r.perhatianMasyarakat.spdp} / ${r.perhatianMasyarakat.tahap1} / ${r.perhatianMasyarakat.tahap2} / ${r.perhatianMasyarakat.tut}`,
+        options: { fill: { color: bg }, color: TEXT_DARK, align: 'center' }
+      }
+    ];
+  });
+
+  slideGrafikPerkara.addTable([perkaraHeader, ...perkaraRows] as any, {
+    x: 0.5,
+    y: 4.85,
+    w: 12.33,
+    colW: [1.3, 2.75, 2.75, 2.75, 2.78],
+    border: { pt: 1, color: '8DC21F' },
+    fontSize: 9.5
   });
 
   // Simpan dan unduh file pptx

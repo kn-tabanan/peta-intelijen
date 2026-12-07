@@ -2,12 +2,12 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  *
- * Modal Pengaturan Cetak ke Kertas A4
- * Mendukung Cetak Halaman Aktif & Cetak Laporan Lengkap Multi-Halaman
+ * Modal Pengaturan Cetak Slide A4 & Ekspor Format PPT (.pptx)
+ * Tanpa blok tanda tangan di bagian bawah, default format slide Landscape
  */
 
 import React, { useState, useEffect } from 'react';
-import { Printer, X, FileText, Layers, CheckSquare, Square } from 'lucide-react';
+import { Printer, X, FileText, Layers, CheckSquare, Square, Presentation } from 'lucide-react';
 import { BidangIntelijen, BIDANG_CONFIG } from '../config/symbols.config';
 
 export type PrintScope = 'active' | 'full';
@@ -15,6 +15,7 @@ export type PrintOrientation = 'portrait' | 'landscape';
 
 export interface FullReportSections {
   ringkasan: boolean;
+  peta: boolean;
   bidangList: BidangIntelijen[];
   penkum: boolean;
   perkara: boolean;
@@ -24,7 +25,6 @@ export interface PrintA4Options {
   scope: PrintScope;
   orientation: PrintOrientation;
   includeKop: boolean;
-  includeSignature: boolean;
   sections: FullReportSections;
 }
 
@@ -33,8 +33,10 @@ interface PrintA4ModalProps {
   activeTab: string;
   selectedBidang: BidangIntelijen;
   defaultOrientation: PrintOrientation;
+  isExportingPptx?: boolean;
   onClose: () => void;
   onConfirmPrint: (options: PrintA4Options) => void;
+  onExportPptx: () => void;
 }
 
 const TAB_LABELS: Record<string, { kode: string; nama: string }> = {
@@ -51,17 +53,19 @@ export const PrintA4Modal: React.FC<PrintA4ModalProps> = ({
   activeTab,
   selectedBidang,
   defaultOrientation,
+  isExportingPptx = false,
   onClose,
-  onConfirmPrint
+  onConfirmPrint,
+  onExportPptx
 }) => {
   const allBidang = Object.keys(BIDANG_CONFIG) as BidangIntelijen[];
 
-  const [scope, setScope] = useState<PrintScope>('active');
+  const [scope, setScope] = useState<PrintScope>('full');
   const [orientation, setOrientation] = useState<PrintOrientation>(defaultOrientation);
   const [includeKop, setIncludeKop] = useState<boolean>(true);
-  const [includeSignature, setIncludeSignature] = useState<boolean>(true);
   const [sections, setSections] = useState<FullReportSections>({
     ringkasan: true,
+    peta: true,
     bidangList: allBidang,
     penkum: true,
     perkara: true
@@ -95,7 +99,6 @@ export const PrintA4Modal: React.FC<PrintA4ModalProps> = ({
       scope,
       orientation,
       includeKop,
-      includeSignature,
       sections
     });
   };
@@ -113,14 +116,14 @@ export const PrintA4Modal: React.FC<PrintA4ModalProps> = ({
         <div className="bg-[#1A262D] px-5 py-4 border-b border-[#2B3A42] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-[#8DC21F]/15 border border-[#8DC21F]/40 flex items-center justify-center text-[#8DC21F]">
-              <Printer className="w-4 h-4" />
+              <Presentation className="w-4 h-4" />
             </div>
             <div>
               <h3 className="text-sm font-extrabold text-white uppercase tracking-wide">
-                Pengaturan Cetak Kertas A4
+                Cetak Slide A4 & Ekspor Format PPT
               </h3>
               <p className="text-[11px] text-slate-400">
-                Format dokumen resmi siap cetak atau simpan ke PDF ukuran A4 (210 × 297 mm)
+                Format slide presentasi Papan Peta (tanpa blok TTD) · Unduh `.pptx` atau cetak A4
               </p>
             </div>
           </div>
@@ -135,10 +138,35 @@ export const PrintA4Modal: React.FC<PrintA4ModalProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="p-5 space-y-4 text-xs max-h-[80vh] overflow-y-auto">
+          {/* Ekspor Langsung ke File PowerPoint (.pptx) */}
+          <div className="bg-[#1A262D] border border-[#8DC21F]/50 rounded-lg p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <div className="font-extrabold text-[#8DC21F] flex items-center gap-1.5">
+                <Presentation className="w-4 h-4" />
+                <span>Unduh File PowerPoint (.pptx)</span>
+              </div>
+              <p className="text-[11px] text-slate-300 leading-snug">
+                Ekspor otomatis seluruh slide D.IN.1 s.d. D.IN.11 (Cover, Tabel SIADIBIBAM, Peta Tabanan, Penkum, & Grafik Perkara) ke format `.pptx`.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={isExportingPptx}
+              onClick={() => {
+                onClose();
+                onExportPptx();
+              }}
+              className="px-4 py-2 rounded-md bg-[#8DC21F] hover:bg-[#9dd824] text-[#1B292F] font-extrabold whitespace-nowrap shrink-0 flex items-center gap-1.5 shadow-sm disabled:opacity-60"
+            >
+              <Presentation className="w-3.5 h-3.5" />
+              <span>{isExportingPptx ? 'Menyiapkan...' : 'Unduh PPT (.pptx)'}</span>
+            </button>
+          </div>
+
           {/* 1. Pilih Cakupan Cetak */}
           <div className="space-y-2">
             <label className="block text-[11px] font-bold text-slate-300 uppercase tracking-wider">
-              1. Pilih Data yang Akan Dicetak
+              1. Atau Pilih Cetak Slide ke Kertas A4 / PDF
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button
@@ -152,7 +180,7 @@ export const PrintA4Modal: React.FC<PrintA4ModalProps> = ({
               >
                 <FileText className={`w-4 h-4 mt-0.5 shrink-0 ${scope === 'active' ? 'text-[#8DC21F]' : 'text-slate-400'}`} />
                 <div>
-                  <div className="font-bold">Halaman Aktif Saat Ini</div>
+                  <div className="font-bold">Slide Halaman Aktif</div>
                   <div className="text-[10.5px] text-slate-400 mt-0.5 leading-snug">
                     {activeInfo.kode} · {activeTab === 'tabel-bidang' ? BIDANG_CONFIG[selectedBidang].kodeSlide : activeInfo.nama}
                   </div>
@@ -170,9 +198,9 @@ export const PrintA4Modal: React.FC<PrintA4ModalProps> = ({
               >
                 <Layers className={`w-4 h-4 mt-0.5 shrink-0 ${scope === 'full' ? 'text-[#8DC21F]' : 'text-slate-400'}`} />
                 <div>
-                  <div className="font-bold">Laporan Lengkap A4</div>
+                  <div className="font-bold">Deck Lengkap (Slide 1–11)</div>
                   <div className="text-[10.5px] text-slate-400 mt-0.5 leading-snug">
-                    Gabungan Ringkasan, Semua Tabel SIADIBIBAM, Penkum, & Summary Perkara
+                    Seluruh slide Ringkasan, Peta, Tabel SIADIBIBAM, Penkum, & Summary Perkara
                   </div>
                 </div>
               </button>
@@ -185,6 +213,28 @@ export const PrintA4Modal: React.FC<PrintA4ModalProps> = ({
               2. Orientasi Kertas A4
             </label>
             <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setOrientation('landscape')}
+                className={`px-3 py-2.5 rounded-lg border flex items-center gap-3 transition-all ${
+                  orientation === 'landscape'
+                    ? 'bg-[#8DC21F] text-[#1B292F] border-[#8DC21F] font-bold'
+                    : 'bg-[#2B3A42] text-slate-200 border-[#3E525E] hover:border-slate-500'
+                }`}
+              >
+                <span
+                  className={`w-6 h-4 rounded-xs border-2 shrink-0 ${
+                    orientation === 'landscape' ? 'border-[#1B292F] bg-white/60' : 'border-slate-400'
+                  }`}
+                />
+                <div className="text-left">
+                  <div className="text-xs leading-tight">A4 Landscape (Format Slide PPT)</div>
+                  <div className={`text-[10px] ${orientation === 'landscape' ? 'text-[#1B292F]/80' : 'text-slate-400'}`}>
+                    297 × 210 mm · Direkomendasikan
+                  </div>
+                </div>
+              </button>
+
               <button
                 type="button"
                 onClick={() => setOrientation('portrait')}
@@ -206,39 +256,17 @@ export const PrintA4Modal: React.FC<PrintA4ModalProps> = ({
                   </div>
                 </div>
               </button>
-
-              <button
-                type="button"
-                onClick={() => setOrientation('landscape')}
-                className={`px-3 py-2.5 rounded-lg border flex items-center gap-3 transition-all ${
-                  orientation === 'landscape'
-                    ? 'bg-[#8DC21F] text-[#1B292F] border-[#8DC21F] font-bold'
-                    : 'bg-[#2B3A42] text-slate-200 border-[#3E525E] hover:border-slate-500'
-                }`}
-              >
-                <span
-                  className={`w-6 h-4 rounded-xs border-2 shrink-0 ${
-                    orientation === 'landscape' ? 'border-[#1B292F] bg-white/60' : 'border-slate-400'
-                  }`}
-                />
-                <div className="text-left">
-                  <div className="text-xs leading-tight">A4 Landscape (Mendatar)</div>
-                  <div className={`text-[10px] ${orientation === 'landscape' ? 'text-[#1B292F]/80' : 'text-slate-400'}`}>
-                    297 × 210 mm · Ideal Tabel & Grafik
-                  </div>
-                </div>
-              </button>
             </div>
           </div>
 
-          {/* 3. Pilihan Bagian Laporan Lengkap (jika mode full) */}
+          {/* 3. Pilihan Bagian Deck Lengkap */}
           {scope === 'full' && (
             <div className="bg-[#1A262D] p-3.5 rounded-lg border border-[#32434D] space-y-2.5">
               <div className="text-[11px] font-bold text-[#8DC21F] uppercase tracking-wider">
-                Bagian dalam Laporan Lengkap A4:
+                Slide yang Disertakan:
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => setSections((p) => ({ ...p, ringkasan: !p.ringkasan }))}
@@ -250,6 +278,19 @@ export const PrintA4Modal: React.FC<PrintA4ModalProps> = ({
                     <Square className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                   )}
                   <span>Ringkasan Eksekutif</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setSections((p) => ({ ...p, peta: !p.peta }))}
+                  className="flex items-center gap-2 text-left py-1 px-2 rounded bg-[#202D34] border border-[#374853]"
+                >
+                  {sections.peta ? (
+                    <CheckSquare className="w-3.5 h-3.5 text-[#8DC21F] shrink-0" />
+                  ) : (
+                    <Square className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                  )}
+                  <span>Peta Wilayah (D.IN.2)</span>
                 </button>
 
                 <button
@@ -282,7 +323,7 @@ export const PrintA4Modal: React.FC<PrintA4ModalProps> = ({
               <div className="pt-1 border-t border-[#2B3A42]">
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-[10.5px] text-slate-300 font-semibold">
-                    Tabel SIADIBIBAM per Bidang:
+                    Slide Tabel SIADIBIBAM:
                   </span>
                   <button
                     type="button"
@@ -324,7 +365,7 @@ export const PrintA4Modal: React.FC<PrintA4ModalProps> = ({
             </div>
           )}
 
-          {/* 4. Elemen Resmi */}
+          {/* 4. Elemen Header Slide */}
           <div className="flex flex-wrap items-center gap-4 pt-1">
             <label className="flex items-center gap-2 cursor-pointer select-none">
               <input
@@ -333,22 +374,8 @@ export const PrintA4Modal: React.FC<PrintA4ModalProps> = ({
                 onChange={(e) => setIncludeKop(e.target.checked)}
                 className="accent-[#8DC21F] w-4 h-4"
               />
-              <span>Sertakan Kop Resmi Kejari Tabanan</span>
+              <span>Sertakan Header Slide Kejari Tabanan</span>
             </label>
-
-            <label className="flex items-center gap-2 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={includeSignature}
-                onChange={(e) => setIncludeSignature(e.target.checked)}
-                className="accent-[#8DC21F] w-4 h-4"
-              />
-              <span>Sertakan Blok Tanda Tangan Kasi Intel</span>
-            </label>
-          </div>
-
-          <div className="bg-[#1A262D] border border-[#32434D] rounded-lg p-2.5 text-[11px] text-slate-300 leading-relaxed">
-            Tip: Pada dialog cetak browser, aktifkan opsi <strong className="text-white">Background graphics / Grafis latar</strong> agar warna header hijau Kejaksaan (<span className="text-[#8DC21F] font-mono">#8DC21F</span>) dan baris tabel ikut tercetak rapi di kertas A4 atau PDF.
           </div>
 
           {/* Actions */}
@@ -362,10 +389,10 @@ export const PrintA4Modal: React.FC<PrintA4ModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-md bg-[#8DC21F] hover:bg-[#9dd824] text-[#1B292F] font-extrabold flex items-center gap-2 shadow-md"
+              className="px-5 py-2 rounded-md bg-[#2B3A42] hover:bg-[#344650] border border-[#8DC21F] text-[#8DC21F] font-extrabold flex items-center gap-2 shadow-md"
             >
               <Printer className="w-4 h-4" />
-              <span>Cetak ke Kertas A4</span>
+              <span>Cetak Slide ke A4 / PDF</span>
             </button>
           </div>
         </form>
