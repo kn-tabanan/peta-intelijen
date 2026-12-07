@@ -3,21 +3,27 @@
  * SPDX-License-Identifier: Apache-2.0
  * 
  * Provider Adapter Summary Perkara Kejaksaan Negeri Tabanan (Slide D.IN.11)
- * - Tahun 2022–2025: Data historis tetap (statis / tidak berubah).
- * - Tahun 2026 (berjalan): Mengambil summary dari CMS Publik Kejaksaan RI (Satker 22.08.00)
- *   melalui /api/perkara dengan proteksi Anti-Downtime, Caching, & fallback snapshot lokal.
+ * - Rolling 5 tahun otomatis: (tahunBerjalan - 4) s.d. tahunBerjalan
+ * - Terhubung ke Neon PostgreSQL (`perkara_summary_tahunan`) melalui /api/perkara
+ *   dengan sinkronisasi tahun berjalan dari CMS Publik Kejaksaan RI (Satker 22.08.00)
+ *   serta proteksi Anti-Downtime & fallback snapshot lokal.
  */
 
 import { PerkaraStatTahun, PenkumPerKecamatan, KecamatanTabanan } from '../types';
 import { KECAMATAN_TABANAN } from '../config/symbols.config';
+import { dataService } from './dataService';
 
 export interface CmsStatusInfo {
-  source: 'live_cms' | 'cached_cms' | 'historical' | 'mock';
+  source: 'live_cms' | 'cached_cms' | 'historical' | 'neon_db' | 'mock';
   isDown: boolean;
+  dbConnected: boolean;
+  dbWriteEnabled: boolean;
   message: string;
   satker: string;
   satkerName: string;
-  totalCases2026: number;
+  currentYear: number;
+  rollingWindow: { startYear: number; endYear: number };
+  totalCasesCurrentYear: number;
   lastSync?: string;
   latencyMs?: number;
 }
@@ -28,39 +34,57 @@ export interface PerkaraProvider {
     data: PerkaraStatTahun[];
     statusInfo: CmsStatusInfo;
   }>;
+  saveSummaryYear(stat: PerkaraStatTahun): Promise<{ success: boolean; message: string }>;
   getPenkumKecamatan(): Promise<PenkumPerKecamatan[]>;
   checkHealth(): Promise<{ online: boolean; latencyMs: number; message: string }>;
 }
 
-// Data historis tetap tahun 2022–2025 (tidak berubah)
-export const HISTORICAL_PERKARA_2022_2025: PerkaraStatTahun[] = [
+export function getRollingYearWindowClient() {
+  const currentYear = new Date().getFullYear();
+  return {
+    currentYear,
+    startYear: currentYear - 4,
+    endYear: currentYear
+  };
+}
+
+// Baseline historis 2022–2025 (dipakai bila belum terhubung ke Neon)
+export const HISTORICAL_PERKARA_BASELINE: PerkaraStatTahun[] = [
   {
     tahun: 2022,
     korupsi: { lid: 3, dikKejaksaan: 2, dikKepolisian: 1, tut: 2 },
     narkotika: { spdp: 38, tahap1: 35, tahap2: 33, tut: 33 },
     terorisme: { spdp: 0, tahap1: 0, tahap2: 0, tut: 0 },
-    perhatianMasyarakat: { spdp: 11, tahap1: 10, tahap2: 9, tut: 9 }
+    perhatianMasyarakat: { spdp: 11, tahap1: 10, tahap2: 9, tut: 9 },
+    isLocked: true,
+    sumber: 'historical'
   },
   {
     tahun: 2023,
     korupsi: { lid: 4, dikKejaksaan: 3, dikKepolisian: 2, tut: 3 },
     narkotika: { spdp: 42, tahap1: 39, tahap2: 36, tut: 36 },
     terorisme: { spdp: 0, tahap1: 0, tahap2: 0, tut: 0 },
-    perhatianMasyarakat: { spdp: 14, tahap1: 12, tahap2: 11, tut: 11 }
+    perhatianMasyarakat: { spdp: 14, tahap1: 12, tahap2: 11, tut: 11 },
+    isLocked: true,
+    sumber: 'historical'
   },
   {
     tahun: 2024,
     korupsi: { lid: 5, dikKejaksaan: 4, dikKepolisian: 1, tut: 4 },
     narkotika: { spdp: 48, tahap1: 44, tahap2: 41, tut: 41 },
     terorisme: { spdp: 0, tahap1: 0, tahap2: 0, tut: 0 },
-    perhatianMasyarakat: { spdp: 18, tahap1: 16, tahap2: 15, tut: 15 }
+    perhatianMasyarakat: { spdp: 18, tahap1: 16, tahap2: 15, tut: 15 },
+    isLocked: true,
+    sumber: 'historical'
   },
   {
     tahun: 2025,
     korupsi: { lid: 3, dikKejaksaan: 2, dikKepolisian: 2, tut: 2 },
     narkotika: { spdp: 39, tahap1: 37, tahap2: 35, tut: 35 },
     terorisme: { spdp: 0, tahap1: 0, tahap2: 0, tut: 0 },
-    perhatianMasyarakat: { spdp: 12, tahap1: 11, tahap2: 10, tut: 10 }
+    perhatianMasyarakat: { spdp: 12, tahap1: 11, tahap2: 10, tut: 10 },
+    isLocked: true,
+    sumber: 'historical'
   }
 ];
 
@@ -69,7 +93,10 @@ const FALLBACK_SUMMARY_2026: PerkaraStatTahun = {
   korupsi: { lid: 2, dikKejaksaan: 1, dikKepolisian: 1, tut: 1 },
   narkotika: { spdp: 62, tahap1: 54, tahap2: 53, tut: 53 },
   terorisme: { spdp: 0, tahap1: 0, tahap2: 0, tut: 0 },
-  perhatianMasyarakat: { spdp: 8, tahap1: 6, tahap2: 5, tut: 5 }
+  perhatianMasyarakat: { spdp: 8, tahap1: 6, tahap2: 5, tut: 5 },
+  isLocked: false,
+  sumber: 'cached_cms',
+  totalCases: 253
 };
 
 const FALLBACK_KECAMATAN_2026: Record<KecamatanTabanan, number> = {
@@ -85,12 +112,12 @@ const FALLBACK_KECAMATAN_2026: Record<KecamatanTabanan, number> = {
   'Pupuan': 15
 };
 
-// In-Memory Client Cache (untuk summary 2026)
-const CACHE_TTL_MS = 15 * 60 * 1000; // 15 Menit
+// In-Memory Client Cache
+const CACHE_TTL_MS = 15 * 60 * 1000;
 let perkaraCache: {
   data: PerkaraStatTahun[];
   statusInfo: CmsStatusInfo;
-  has2026: boolean;
+  includesCurrentYear: boolean;
   timestamp: number;
 } | null = null;
 
@@ -101,9 +128,6 @@ let penkumKecamatanCache: {
 
 let staticSnapshotCache: any | null = null;
 
-/**
- * Helper aman membaca JSON tanpa melempar error "Unexpected token ... is not valid JSON"
- */
 async function safeFetchJson(url: string): Promise<any> {
   const res = await fetch(url, {
     headers: { Accept: 'application/json' }
@@ -231,57 +255,52 @@ function buildSummary2026FromSnapshot(rawJson: any): {
             tahap1: Math.max(perhatianTahap1, FALLBACK_SUMMARY_2026.perhatianMasyarakat.tahap1),
             tahap2: Math.max(perhatianTahap2, FALLBACK_SUMMARY_2026.perhatianMasyarakat.tahap2),
             tut: Math.max(perhatianTut, FALLBACK_SUMMARY_2026.perhatianMasyarakat.tut)
-          }
+          },
+          isLocked: false,
+          sumber: 'cached_cms',
+          totalCases: rawCases.length
         }
       : FALLBACK_SUMMARY_2026;
 
   return {
-    stats: [...HISTORICAL_PERKARA_2022_2025, stat2026],
+    stats: [...HISTORICAL_PERKARA_BASELINE, stat2026],
     sebaran: rawCases.length > 0 ? sebaran : FALLBACK_KECAMATAN_2026,
     totalCases2026: rawCases.length || 253
   };
 }
 
 /**
- * 1. API PROVIDER (Summary-Only Multi-Tahun + Anti-Downtime 2026)
+ * 1. API PROVIDER (Rolling 5 Tahun + Neon PostgreSQL + Anti-Downtime CMS)
  */
 export class ApiPerkaraProvider implements PerkaraProvider {
   id = 'api' as const;
 
-  async getPerkara(tahunMulai = 2022, tahunSelesai = 2026, forceRefresh = false) {
-    // Tahun 2022-2025 bersifat historis tetap (tidak berubah), tidak perlu menunggu CMS 2026
-    if (tahunSelesai <= 2025) {
-      return {
-        data: HISTORICAL_PERKARA_2022_2025.filter(
-          (d) => d.tahun >= tahunMulai && d.tahun <= tahunSelesai
-        ),
-        statusInfo: {
-          source: 'historical' as const,
-          isDown: false,
-          message: 'Menampilkan data historis tetap tahun 2022–2025 (tidak berubah).',
-          satker: '22.08.00',
-          satkerName: 'Kejaksaan Negeri Tabanan',
-          totalCases2026: 253
-        }
-      };
-    }
+  async getPerkara(tahunMulai?: number, tahunSelesai?: number, forceRefresh = false) {
+    const { currentYear, startYear, endYear } = getRollingYearWindowClient();
+    const qMulai = tahunMulai ?? startYear;
+    const qSelesai = tahunSelesai ?? endYear;
+    const requestsCurrentYear = qSelesai >= currentYear;
 
     const now = Date.now();
     if (
       !forceRefresh &&
       perkaraCache &&
-      perkaraCache.has2026 &&
-      now - perkaraCache.timestamp < CACHE_TTL_MS
+      now - perkaraCache.timestamp < CACHE_TTL_MS &&
+      (!requestsCurrentYear || perkaraCache.includesCurrentYear)
     ) {
-      const filtered = perkaraCache.data.filter((d) => d.tahun >= tahunMulai && d.tahun <= tahunSelesai);
-      return {
-        data: filtered,
-        statusInfo: perkaraCache.statusInfo
-      };
+      const filtered = perkaraCache.data.filter((d) => d.tahun >= qMulai && d.tahun <= qSelesai);
+      if (filtered.length > 0) {
+        return {
+          data: filtered,
+          statusInfo: perkaraCache.statusInfo
+        };
+      }
     }
 
     try {
-      const query = `/api/perkara?tahunMulai=2022&tahunSelesai=2026${forceRefresh ? '&refresh=true' : ''}`;
+      const fetchStart = Math.min(qMulai, startYear - 1);
+      const fetchEnd = requestsCurrentYear ? currentYear : qSelesai;
+      const query = `/api/perkara?tahunMulai=${fetchStart}&tahunSelesai=${fetchEnd}${forceRefresh ? '&refresh=true' : ''}`;
       const json = await safeFetchJson(query);
 
       const mappedData: PerkaraStatTahun[] = (json.data || []).map((item: any) => ({
@@ -309,49 +328,105 @@ export class ApiPerkaraProvider implements PerkaraProvider {
           tahap1: Number(item.perhatianMasyarakat?.tahap1 ?? 0),
           tahap2: Number(item.perhatianMasyarakat?.tahap2 ?? 0),
           tut: Number(item.perhatianMasyarakat?.tut ?? 0)
-        }
+        },
+        isLocked: Boolean(item.isLocked),
+        sumber: item.sumber,
+        totalCases: item.totalCases !== undefined ? Number(item.totalCases) : undefined,
+        lastSyncedAt: item.lastSyncedAt
       }));
 
-      const totalCases2026 = Number(json.totalCases2026 ?? json.totalCases ?? 253);
+      const totalCasesCurrentYear = Number(json.totalCasesCurrentYear ?? json.totalCases2026 ?? 253);
       const statusInfo: CmsStatusInfo = {
         source: json.source || (json.isDown ? 'cached_cms' : 'live_cms'),
         isDown: Boolean(json.isDown),
+        dbConnected: Boolean(json.dbConnected),
+        dbWriteEnabled: Boolean(json.dbWriteEnabled),
         message: json.message || 'Summary Perkara Kejaksaan Negeri Tabanan',
         satker: json.satker || '22.08.00',
         satkerName: json.satkerName || 'Kejaksaan Negeri Tabanan',
-        totalCases2026,
+        currentYear: Number(json.currentYear || currentYear),
+        rollingWindow: json.rollingWindow || { startYear, endYear },
+        totalCasesCurrentYear,
         lastSync: json.lastSync,
         latencyMs: json.latencyMs
       };
 
-      const has2026 = mappedData.some((d) => d.tahun === 2026);
-      perkaraCache = { data: mappedData, statusInfo, has2026, timestamp: now };
+      const includesCurrentYear = mappedData.some((d) => d.tahun === currentYear);
+      perkaraCache = { data: mappedData, statusInfo, includesCurrentYear, timestamp: now };
 
       return {
-        data: mappedData.filter((d) => d.tahun >= tahunMulai && d.tahun <= tahunSelesai),
+        data: mappedData.filter((d) => d.tahun >= qMulai && d.tahun <= qSelesai),
         statusInfo
       };
     } catch (err: any) {
-      console.warn('API Perkara tidak terjangkau, menggunakan fallback summary lokal:', err.message);
+      console.warn('API Perkara tidak terjangkau, menggunakan fallback lokal:', err.message);
+
       const snapshot = await getStaticSnapshotFallback();
       if (snapshot) {
         const { stats, totalCases2026 } = buildSummary2026FromSnapshot(snapshot);
         const statusInfo: CmsStatusInfo = {
           source: 'cached_cms',
           isDown: true,
-          message: `Menggunakan arsip summary resmi CMS 2026 (${totalCases2026} perkara); data 2022–2025 tetap.`,
+          dbConnected: false,
+          dbWriteEnabled: false,
+          message: `Menggunakan arsip summary resmi CMS 2026 (${totalCases2026} perkara); data historis tetap.`,
           satker: '22.08.00',
           satkerName: 'Kejaksaan Negeri Tabanan',
-          totalCases2026
+          currentYear,
+          rollingWindow: { startYear, endYear },
+          totalCasesCurrentYear: totalCases2026
         };
         return {
-          data: stats.filter((d) => d.tahun >= tahunMulai && d.tahun <= tahunSelesai),
+          data: stats.filter((d) => d.tahun >= qMulai && d.tahun <= qSelesai),
           statusInfo
         };
       }
 
       const mock = new MockPerkaraProvider();
-      return mock.getPerkara(tahunMulai, tahunSelesai);
+      return mock.getPerkara(qMulai, qSelesai);
+    }
+  }
+
+  async saveSummaryYear(stat: PerkaraStatTahun): Promise<{ success: boolean; message: string }> {
+    const token = dataService.getAuthToken();
+    if (!token) {
+      return {
+        success: false,
+        message: 'Token sesi login diperlukan untuk menyimpan perubahan ke Neon DB. Silakan logout dan login ulang.'
+      };
+    }
+
+    try {
+      const res = await fetch('/api/perkara', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify(stat)
+      });
+      const text = await res.text();
+      const json = text.trim().startsWith('{') ? JSON.parse(text) : null;
+      if (res.ok && json?.success) {
+        perkaraCache = null;
+        return { success: true, message: json.message || `Summary ${stat.tahun} tersimpan ke Neon DB.` };
+      }
+      if (res.status === 401) {
+        return {
+          success: false,
+          message: 'Sesi otentikasi server telah berakhir. Silakan keluar dan login kembali.'
+        };
+      }
+      return {
+        success: false,
+        message: json?.message || `Gagal menyimpan summary tahun ${stat.tahun}.`
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        message: err?.message || 'Gagal menghubungi server /api/perkara.'
+      };
     }
   }
 
@@ -409,20 +484,31 @@ export class ApiPerkaraProvider implements PerkaraProvider {
 export class MockPerkaraProvider implements PerkaraProvider {
   id = 'mock' as const;
 
-  async getPerkara(tahunMulai = 2022, tahunSelesai = 2026) {
-    const allStats: PerkaraStatTahun[] = [...HISTORICAL_PERKARA_2022_2025, FALLBACK_SUMMARY_2026];
+  async getPerkara(tahunMulai?: number, tahunSelesai?: number) {
+    const { currentYear, startYear, endYear } = getRollingYearWindowClient();
+    const qMulai = tahunMulai ?? startYear;
+    const qSelesai = tahunSelesai ?? endYear;
+    const allStats: PerkaraStatTahun[] = [...HISTORICAL_PERKARA_BASELINE, FALLBACK_SUMMARY_2026];
 
     return {
-      data: allStats.filter((d) => d.tahun >= tahunMulai && d.tahun <= tahunSelesai),
+      data: allStats.filter((d) => d.tahun >= qMulai && d.tahun <= qSelesai),
       statusInfo: {
         source: 'cached_cms' as const,
         isDown: true,
-        message: 'Menggunakan summary arsip lokal 2026 (253 perkara); data 2022–2025 tetap.',
+        dbConnected: false,
+        dbWriteEnabled: false,
+        message: 'Menggunakan summary arsip lokal 2026 (253 perkara); data historis tetap.',
         satker: '22.08.00',
         satkerName: 'Kejaksaan Negeri Tabanan',
-        totalCases2026: 253
+        currentYear,
+        rollingWindow: { startYear, endYear },
+        totalCasesCurrentYear: 253
       }
     };
+  }
+
+  async saveSummaryYear() {
+    return { success: false, message: 'Tidak tersedia pada mode offline.' };
   }
 
   async getPenkumKecamatan(): Promise<PenkumPerKecamatan[]> {
@@ -446,9 +532,6 @@ export class MockPerkaraProvider implements PerkaraProvider {
   }
 }
 
-/**
- * Factory untuk Provider Perkara
- */
 export function getPerkaraProvider(): PerkaraProvider {
   return new ApiPerkaraProvider();
 }

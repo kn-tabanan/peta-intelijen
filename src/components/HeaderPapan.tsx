@@ -9,6 +9,7 @@
 import React, { useState } from 'react';
 import { Menu, X, LogOut, CheckCircle2 } from 'lucide-react';
 import { UserProfile, UserRole } from '../types';
+import kejaksaanEmblem from '../assets/images/kejaksaan_emblem_1793884752383.jpg';
 
 interface HeaderPapanProps {
   currentUser: UserProfile;
@@ -49,7 +50,7 @@ export const HeaderPapan: React.FC<HeaderPapanProps> = ({
   };
 
   return (
-    <header className="sticky top-0 z-50 bg-[#202D34]/95 backdrop-blur border-b border-[#374853] shadow-md">
+    <header className="sticky top-0 z-50 bg-[#202D34]/95 backdrop-blur border-b border-[#374853] shadow-md print:hidden">
       {/* Top Bar Container - 3 Zone Contract */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
         
@@ -57,7 +58,7 @@ export const HeaderPapan: React.FC<HeaderPapanProps> = ({
         <div className="flex items-center gap-3 shrink-0">
           <div className="w-10 h-10 rounded-full border border-[#8DC21F]/60 overflow-hidden bg-[#2B3A42] flex items-center justify-center shrink-0 shadow-sm">
             <img
-              src="/src/assets/images/kejaksaan_emblem_1793884752383.jpg"
+              src={kejaksaanEmblem}
               alt="Logo Kejaksaan RI"
               className="w-full h-full object-cover"
               referrerPolicy="no-referrer"

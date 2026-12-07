@@ -1,0 +1,454 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Laporan Lengkap Multi-Halaman A4 (Ringkasan, Semua Tabel SIADIBIBAM, Penkum/Luhkum, Summary Perkara)
+ * Hanya terlihat pada mode cetak (@media print) saat pengguna memilih Cetak Laporan Lengkap A4.
+ */
+
+import React from 'react';
+import { KegiatanPeta, PeneranganHukum, PerkaraStatTahun } from '../types';
+import { BIDANG_CONFIG, BidangIntelijen, KECAMATAN_TABANAN, SEKTOREN_CONFIG } from '../config/symbols.config';
+import { formatTanggalIndonesia, formatAngka, getTriwulan } from '../utils/formatters';
+import { PrintHeaderA4, PrintSignatureA4 } from './PrintHeaderA4';
+import { FullReportSections, PrintOrientation } from './PrintA4Modal';
+
+interface PrintFullReportA4Props {
+  kegiatanList: KegiatanPeta[];
+  penkumList: PeneranganHukum[];
+  perkaraList: PerkaraStatTahun[];
+  orientation: PrintOrientation;
+  includeKop: boolean;
+  includeSignature: boolean;
+  sections: FullReportSections;
+  printedBy?: string;
+}
+
+export const PrintFullReportA4: React.FC<PrintFullReportA4Props> = ({
+  kegiatanList,
+  penkumList,
+  perkaraList,
+  orientation,
+  includeKop,
+  includeSignature,
+  sections,
+  printedBy
+}) => {
+  const allBidang = Object.keys(BIDANG_CONFIG) as BidangIntelijen[];
+  const selectedBidangList = allBidang.filter((b) => sections.bidangList.includes(b));
+
+  let hasPrintedFirstBlock = false;
+  const nextPageBreakClass = () => {
+    if (!hasPrintedFirstBlock) {
+      hasPrintedFirstBlock = true;
+      return '';
+    }
+    return 'print-page-break';
+  };
+
+  return (
+    <div id="a4-full-report" className="hidden print:block bg-white text-slate-900 text-[11px] leading-snug">
+      {/* 1. RINGKASAN EKSEKUTIF */}
+      {sections.ringkasan && (
+        <section className={nextPageBreakClass()}>
+          {includeKop && (
+            <PrintHeaderA4
+              judulDokumen="LAPORAN PAPAN DATA PETA INTELIJEN KEJAKSAAN NEGERI TABANAN"
+              kodeSlide="D.IN.1 – D.IN.11"
+              subJudul="Rekapitulasi Eksekutif Pemetaan Kerawanan Wilayah, Penerangan Hukum, dan Statistik Perkara"
+              orientasi={orientation}
+            />
+          )}
+
+          {/* Ringkasan per Bidang */}
+          <div className="mb-4 print-avoid-break">
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-900 border-l-4 border-[#8DC21F] pl-2 mb-2">
+              A. Rekapitulasi Peristiwa SIADIBIBAM per Bidang Intelijen
+            </h3>
+            <table className="w-full border-collapse border border-slate-400 text-[10.5px]">
+              <thead>
+                <tr className="bg-[#8DC21F] text-[#1B292F] font-bold">
+                  <th className="border border-slate-500 px-2 py-1.5 text-center w-12">KODE</th>
+                  <th className="border border-slate-500 px-2.5 py-1.5 text-left">BIDANG INTELIJEN</th>
+                  <th className="border border-slate-500 px-2.5 py-1.5 text-center w-24">SEKTOR</th>
+                  <th className="border border-slate-500 px-2.5 py-1.5 text-center w-28">JUMLAH DATA</th>
+                </tr>
+              </thead>
+              <tbody>
+                {allBidang.map((b, idx) => {
+                  const meta = BIDANG_CONFIG[b];
+                  const count = kegiatanList.filter((k) => k.bidang === b).length;
+                  return (
+                    <tr key={b} className={idx % 2 === 0 ? 'bg-[#DCE9D0]' : 'bg-white'}>
+                      <td className="border border-slate-400 px-2 py-1.5 text-center font-mono font-bold">
+                        {meta.kodeSlide}
+                      </td>
+                      <td className="border border-slate-400 px-2.5 py-1.5 font-semibold">
+                        {meta.judulPapan}
+                      </td>
+                      <td className="border border-slate-400 px-2.5 py-1.5 text-center font-mono">
+                        {meta.sektorList.length} Sektor
+                      </td>
+                      <td className="border border-slate-400 px-2.5 py-1.5 text-center font-mono font-bold">
+                        {count} Peristiwa
+                      </td>
+                    </tr>
+                  );
+                })}
+                <tr className="bg-slate-100 font-bold">
+                  <td colSpan={3} className="border border-slate-400 px-2.5 py-1.5 text-right uppercase">
+                    Total Keseluruhan Register SIADIBIBAM
+                  </td>
+                  <td className="border border-slate-400 px-2.5 py-1.5 text-center font-mono">
+                    {kegiatanList.length} Peristiwa
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          {/* Ringkasan per Triwulan & Kecamatan */}
+          <div className="grid grid-cols-2 gap-4 print-avoid-break">
+            <div>
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-900 border-l-4 border-[#8DC21F] pl-2 mb-2">
+                B. Rekapitulasi per Triwulan
+              </h3>
+              <table className="w-full border-collapse border border-slate-400 text-[10.5px]">
+                <thead>
+                  <tr className="bg-[#8DC21F] text-[#1B292F] font-bold">
+                    <th className="border border-slate-500 px-2 py-1 text-left">TRIWULAN</th>
+                    <th className="border border-slate-500 px-2 py-1 text-center">SIADIBIBAM</th>
+                    <th className="border border-slate-500 px-2 py-1 text-center">PENKUM/LUHKUM</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[1, 2, 3, 4].map((tw, idx) => (
+                    <tr key={tw} className={idx % 2 === 0 ? 'bg-[#DCE9D0]' : 'bg-white'}>
+                      <td className="border border-slate-400 px-2 py-1 font-semibold">Triwulan {tw}</td>
+                      <td className="border border-slate-400 px-2 py-1 text-center font-mono font-bold">
+                        {kegiatanList.filter((k) => getTriwulan(k.tanggal) === tw).length}
+                      </td>
+                      <td className="border border-slate-400 px-2 py-1 text-center font-mono font-bold">
+                        {penkumList.filter((p) => p.triwulan === tw).length}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div>
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-900 border-l-4 border-[#8DC21F] pl-2 mb-2">
+                C. Sebaran Wilayah (10 Kecamatan)
+              </h3>
+              <table className="w-full border-collapse border border-slate-400 text-[10px]">
+                <thead>
+                  <tr className="bg-[#8DC21F] text-[#1B292F] font-bold">
+                    <th className="border border-slate-500 px-2 py-1 text-left">KECAMATAN</th>
+                    <th className="border border-slate-500 px-2 py-1 text-center w-24">PERISTIWA</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {KECAMATAN_TABANAN.map((kec, idx) => (
+                    <tr key={kec} className={idx % 2 === 0 ? 'bg-[#DCE9D0]' : 'bg-white'}>
+                      <td className="border border-slate-400 px-2 py-0.5 font-medium">Kec. {kec}</td>
+                      <td className="border border-slate-400 px-2 py-0.5 text-center font-mono font-bold">
+                        {kegiatanList.filter((k) => k.kecamatan === kec).length}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 2. TABEL SIADIBIBAM PER BIDANG */}
+      {selectedBidangList.map((bidang) => {
+        const meta = BIDANG_CONFIG[bidang];
+        const rows = kegiatanList.filter((k) => k.bidang === bidang);
+
+        return (
+          <section key={bidang} className={nextPageBreakClass()}>
+            {includeKop && (
+              <PrintHeaderA4
+                judulDokumen={meta.judulPapan}
+                kodeSlide={`SLIDE ${meta.kodeSlide}`}
+                subJudul={meta.deskripsi}
+                orientasi={orientation}
+              />
+            )}
+
+            {!includeKop && (
+              <div className="mb-2 pb-1 border-b-2 border-slate-800 flex items-center justify-between">
+                <h3 className="text-xs font-extrabold uppercase">
+                  {meta.kodeSlide} — {meta.judulPapan}
+                </h3>
+                <span className="font-mono text-[10px]">{rows.length} Baris</span>
+              </div>
+            )}
+
+            <table className="w-full border-collapse border border-slate-500 text-[10.5px]">
+              <thead>
+                <tr className="bg-[#8DC21F] text-[#1B292F] font-extrabold">
+                  <th className="border border-slate-600 px-2 py-2 text-center w-9">NO</th>
+                  <th className="border border-slate-600 px-2.5 py-2 text-left w-36">SIMBOL SEKTOR</th>
+                  <th className="border border-slate-600 px-3 py-2 text-left">
+                    SIADIBIBAM / 5W+1H (URAIAN PERISTIWA INTELIJEN)
+                  </th>
+                  <th className="border border-slate-600 px-2.5 py-2 text-left w-44">KETERANGAN & WAKTU</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="border border-slate-400 py-6 text-center text-slate-500 italic">
+                      Belum ada catatan peristiwa untuk bidang {bidang}.
+                    </td>
+                  </tr>
+                ) : (
+                  rows.map((item, idx) => {
+                    const sCfg = SEKTOREN_CONFIG[item.keterangan_sektor];
+                    const rowBg = idx % 2 === 0 ? 'bg-[#DCE9D0]' : 'bg-white';
+
+                    return (
+                      <tr key={item.id} className={`${rowBg} print-avoid-break`}>
+                        <td className="border border-slate-400 px-2 py-2 text-center font-mono font-bold align-top">
+                          {idx + 1}
+                        </td>
+                        <td className="border border-slate-400 px-2 py-2 align-top">
+                          <div className="flex flex-col items-start gap-1">
+                            {sCfg && (
+                              <div
+                                className="w-24 h-14 rounded border flex items-center justify-center p-1 overflow-hidden"
+                                style={{
+                                  borderColor: sCfg.warnaBorder,
+                                  backgroundColor: sCfg.bgHex
+                                }}
+                              >
+                                <img
+                                  src={`/symbols/${sCfg.fileName}`}
+                                  alt={item.keterangan_sektor}
+                                  className="w-full h-full object-contain"
+                                />
+                              </div>
+                            )}
+                            <span className="font-bold text-[10px] leading-tight text-slate-900">
+                              {item.keterangan_sektor}
+                            </span>
+                            <span className="font-mono text-[9px] text-slate-600">
+                              [{sCfg?.kodeHuruf || 'INT'}]
+                            </span>
+                          </div>
+                        </td>
+                        <td className="border border-slate-400 px-3 py-2 align-top text-justify font-serif leading-relaxed">
+                          <p className="text-slate-900">{item.uraian}</p>
+                          {item.poin_tambahan && item.poin_tambahan.length > 0 && (
+                            <div className="mt-1.5 pt-1.5 border-t border-slate-400/60 font-sans text-[10px] space-y-0.5 text-slate-800">
+                              {item.poin_tambahan.map((pt, pIdx) => (
+                                <div key={pIdx} className="flex items-start gap-1">
+                                  <span className="font-mono font-bold shrink-0">{pIdx + 1}.</span>
+                                  <span>{pt}</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                        <td className="border border-slate-400 px-2.5 py-2 align-top space-y-1 text-[10px]">
+                          <div className="font-bold text-slate-900">Kec. {item.kecamatan}</div>
+                          <div className="text-slate-700 leading-snug">{item.tempat}</div>
+                          <div className="pt-1 border-t border-slate-300 font-mono text-slate-800">
+                            {formatTanggalIndonesia(item.tanggal)}
+                          </div>
+                          <div className="font-mono text-slate-700">{item.waktu}</div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </section>
+        );
+      })}
+
+      {/* 3. PENERANGAN DAN PENYULUHAN HUKUM */}
+      {sections.penkum && (
+        <section className={nextPageBreakClass()}>
+          {includeKop && (
+            <PrintHeaderA4
+              judulDokumen="REKAPITULASI PENERANGAN DAN PENYULUHAN HUKUM (PENKUM / LUHKUM)"
+              kodeSlide="SLIDE D.IN.7 – D.IN.8"
+              subJudul="Program Pembinaan Masyarakat Taat Hukum, Jaksa Masuk Sekolah (JMS), dan Jaksa Menyapa se-Kabupaten Tabanan"
+              orientasi={orientation}
+            />
+          )}
+
+          <table className="w-full border-collapse border border-slate-500 text-[10.5px]">
+            <thead>
+              <tr className="bg-[#8DC21F] text-[#1B292F] font-extrabold">
+                <th className="border border-slate-600 px-2 py-2 text-center w-9">NO</th>
+                <th className="border border-slate-600 px-2 py-2 text-center w-16">TW</th>
+                <th className="border border-slate-600 px-2 py-2 text-center w-24">JENIS</th>
+                <th className="border border-slate-600 px-2.5 py-2 text-left">TEMA / MATERI HUKUM</th>
+                <th className="border border-slate-600 px-2.5 py-2 text-left w-44">LOKASI & TANGGAL</th>
+                <th className="border border-slate-600 px-2 py-2 text-center w-20">PESERTA</th>
+              </tr>
+            </thead>
+            <tbody>
+              {penkumList.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="border border-slate-400 py-6 text-center text-slate-500 italic">
+                    Belum ada data Penerangan dan Penyuluhan Hukum.
+                  </td>
+                </tr>
+              ) : (
+                [...penkumList]
+                  .sort((a, b) => a.triwulan - b.triwulan)
+                  .map((item, idx) => (
+                    <tr
+                      key={item.id}
+                      className={`${idx % 2 === 0 ? 'bg-[#DCE9D0]' : 'bg-white'} print-avoid-break`}
+                    >
+                      <td className="border border-slate-400 px-2 py-1.5 text-center font-mono font-bold align-top">
+                        {idx + 1}
+                      </td>
+                      <td className="border border-slate-400 px-2 py-1.5 text-center font-mono font-bold align-top">
+                        TW {item.triwulan}
+                      </td>
+                      <td className="border border-slate-400 px-2 py-1.5 text-center font-bold align-top">
+                        {item.jenis === 'Penkum' ? 'Penkum' : 'Luhkum'}
+                      </td>
+                      <td className="border border-slate-400 px-2.5 py-1.5 align-top">
+                        {(item.tema || []).map((t, tIdx) => (
+                          <p key={tIdx} className="font-medium text-slate-900">
+                            {item.tema.length > 1 ? `• ${t}` : t}
+                          </p>
+                        ))}
+                      </td>
+                      <td className="border border-slate-400 px-2.5 py-1.5 align-top text-[10px]">
+                        <div className="font-semibold text-slate-900">{item.tempat}</div>
+                        <div className="text-slate-700">Kec. {item.kecamatan}</div>
+                        <div className="font-mono text-slate-700 mt-0.5">
+                          {formatTanggalIndonesia(item.tanggal)}
+                        </div>
+                      </td>
+                      <td className="border border-slate-400 px-2 py-1.5 text-center font-mono font-bold align-top">
+                        {formatAngka(item.jumlah_peserta)} Org
+                      </td>
+                    </tr>
+                  ))
+              )}
+              {penkumList.length > 0 && (
+                <tr className="bg-slate-100 font-bold">
+                  <td colSpan={5} className="border border-slate-400 px-2.5 py-1.5 text-right uppercase">
+                    Total Peserta Terjangkau ({penkumList.length} Kegiatan)
+                  </td>
+                  <td className="border border-slate-400 px-2 py-1.5 text-center font-mono">
+                    {formatAngka(penkumList.reduce((sum, p) => sum + p.jumlah_peserta, 0))} Org
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </section>
+      )}
+
+      {/* 4. STATISTIK SUMMARY PERKARA 5 TAHUN */}
+      {sections.perkara && (
+        <section className={nextPageBreakClass()}>
+          {includeKop && (
+            <PrintHeaderA4
+              judulDokumen="REKAPITULASI SUMMARY PENANGANAN PERKARA 5 TAHUN TERAKHIR"
+              kodeSlide="SLIDE D.IN.11"
+              subJudul="Kejaksaan Negeri Tabanan (Satker 22.08.00) · Tipikor, Narkotika, Terorisme & Perkara Menarik Perhatian Masyarakat"
+              orientasi={orientation}
+            />
+          )}
+
+          <table className="w-full border-collapse border border-slate-500 text-[10px]">
+            <thead>
+              <tr className="bg-[#8DC21F] text-[#1B292F] font-extrabold">
+                <th rowSpan={2} className="border border-slate-600 px-2 py-1.5 text-center w-14">TAHUN</th>
+                <th colSpan={4} className="border border-slate-600 px-2 py-1 text-center">TIPIKOR</th>
+                <th colSpan={4} className="border border-slate-600 px-2 py-1 text-center">NARKOTIKA</th>
+                <th colSpan={4} className="border border-slate-600 px-2 py-1 text-center">TERORISME</th>
+                <th colSpan={4} className="border border-slate-600 px-2 py-1 text-center">PERHATIAN MASYARAKAT</th>
+              </tr>
+              <tr className="bg-[#DCE9D0] text-[#1B292F] font-bold text-[9px]">
+                <th className="border border-slate-500 px-1 py-1 text-center">Lid</th>
+                <th className="border border-slate-500 px-1 py-1 text-center">Dik J</th>
+                <th className="border border-slate-500 px-1 py-1 text-center">Dik P</th>
+                <th className="border border-slate-500 px-1 py-1 text-center">Tut</th>
+
+                <th className="border border-slate-500 px-1 py-1 text-center">SPDP</th>
+                <th className="border border-slate-500 px-1 py-1 text-center">Thp I</th>
+                <th className="border border-slate-500 px-1 py-1 text-center">Thp II</th>
+                <th className="border border-slate-500 px-1 py-1 text-center">Tut</th>
+
+                <th className="border border-slate-500 px-1 py-1 text-center">SPDP</th>
+                <th className="border border-slate-500 px-1 py-1 text-center">Thp I</th>
+                <th className="border border-slate-500 px-1 py-1 text-center">Thp II</th>
+                <th className="border border-slate-500 px-1 py-1 text-center">Tut</th>
+
+                <th className="border border-slate-500 px-1 py-1 text-center">SPDP</th>
+                <th className="border border-slate-500 px-1 py-1 text-center">Thp I</th>
+                <th className="border border-slate-500 px-1 py-1 text-center">Thp II</th>
+                <th className="border border-slate-500 px-1 py-1 text-center">Tut</th>
+              </tr>
+            </thead>
+            <tbody>
+              {perkaraList.length === 0 ? (
+                <tr>
+                  <td colSpan={17} className="border border-slate-400 py-6 text-center text-slate-500 italic">
+                    Data summary perkara tidak tersedia.
+                  </td>
+                </tr>
+              ) : (
+                perkaraList.map((row, idx) => (
+                  <tr
+                    key={row.tahun}
+                    className={`${idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'} font-mono text-center print-avoid-break`}
+                  >
+                    <td className="border border-slate-400 px-2 py-1.5 font-bold bg-[#DCE9D0]/60">
+                      {row.tahun}
+                    </td>
+                    <td className="border border-slate-400 px-1 py-1.5">{row.korupsi.lid}</td>
+                    <td className="border border-slate-400 px-1 py-1.5">{row.korupsi.dikKejaksaan}</td>
+                    <td className="border border-slate-400 px-1 py-1.5">{row.korupsi.dikKepolisian}</td>
+                    <td className="border border-slate-400 px-1 py-1.5 font-bold">{row.korupsi.tut}</td>
+
+                    <td className="border border-slate-400 px-1 py-1.5">{row.narkotika.spdp}</td>
+                    <td className="border border-slate-400 px-1 py-1.5">{row.narkotika.tahap1}</td>
+                    <td className="border border-slate-400 px-1 py-1.5">{row.narkotika.tahap2}</td>
+                    <td className="border border-slate-400 px-1 py-1.5 font-bold">{row.narkotika.tut}</td>
+
+                    <td className="border border-slate-400 px-1 py-1.5">{row.terorisme.spdp}</td>
+                    <td className="border border-slate-400 px-1 py-1.5">{row.terorisme.tahap1}</td>
+                    <td className="border border-slate-400 px-1 py-1.5">{row.terorisme.tahap2}</td>
+                    <td className="border border-slate-400 px-1 py-1.5 font-bold">{row.terorisme.tut}</td>
+
+                    <td className="border border-slate-400 px-1 py-1.5">{row.perhatianMasyarakat.spdp}</td>
+                    <td className="border border-slate-400 px-1 py-1.5">{row.perhatianMasyarakat.tahap1}</td>
+                    <td className="border border-slate-400 px-1 py-1.5">{row.perhatianMasyarakat.tahap2}</td>
+                    <td className="border border-slate-400 px-1 py-1.5 font-bold">{row.perhatianMasyarakat.tut}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+
+          <p className="mt-2 text-[9.5px] text-slate-600">
+            Keterangan: Dik J = Penyidikan Kejaksaan; Dik P = Penyidikan Kepolisian; Tut = Penuntutan; Thp = Tahap.
+          </p>
+        </section>
+      )}
+
+      {/* Tanda tangan resmi di halaman terakhir */}
+      {includeSignature && <PrintSignatureA4 printedBy={printedBy} />}
+    </div>
+  );
+};
+
+export default PrintFullReportA4;

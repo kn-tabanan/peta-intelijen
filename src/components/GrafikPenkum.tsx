@@ -84,7 +84,7 @@ export const GrafikPenkum: React.FC<GrafikPenkumProps> = ({ penkumList }) => {
       </div>
 
       {/* KPI Cards Ringkasan */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4 gap-4 print-avoid-break">
         {/* Card 1: Target Tahunan */}
         <div className="bg-[#202D34] p-4 rounded-lg border border-[#374853] space-y-1">
           <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
@@ -143,7 +143,7 @@ export const GrafikPenkum: React.FC<GrafikPenkumProps> = ({ penkumList }) => {
       </div>
 
       {/* Main Bar Chart */}
-      <div className="bg-[#202D34] p-5 rounded-lg border border-[#374853] shadow-md space-y-4">
+      <div className="bg-[#202D34] p-5 rounded-lg border border-[#374853] shadow-md space-y-4 print-avoid-break">
         <div className="flex items-center justify-between pb-3 border-b border-[#2B3A42]">
           <h3 className="text-sm font-bold text-white uppercase tracking-wider">
             Grafik Batang Perbandingan per Triwulan (Target vs Penkum vs Luhkum)
@@ -193,6 +193,32 @@ export const GrafikPenkum: React.FC<GrafikPenkumProps> = ({ penkumList }) => {
         <div className="text-[11px] text-slate-400 bg-[#1A262D] p-3 rounded border border-[#2B3A42] flex items-center justify-between">
           <span>* Target standar operasional Kejaksaan Negeri: minimal 1 kegiatan Penerangan Hukum dan 1 kegiatan Penyuluhan Hukum per Triwulan.</span>
           <span className="font-mono text-[#8DC21F]">D.IN.9 Terverifikasi</span>
+        </div>
+
+        {/* Tabel Ringkasan Angka khusus Cetakan A4 */}
+        <div className="hidden print:block pt-2">
+          <table className="w-full border-collapse border border-slate-400 text-[10.5px]">
+            <thead>
+              <tr className="bg-[#8DC21F] text-[#1B292F] font-bold">
+                <th className="border border-slate-500 px-2.5 py-1.5 text-left">TRIWULAN</th>
+                <th className="border border-slate-500 px-2.5 py-1.5 text-center">TARGET / JENIS</th>
+                <th className="border border-slate-500 px-2.5 py-1.5 text-center">REALISASI PENKUM</th>
+                <th className="border border-slate-500 px-2.5 py-1.5 text-center">REALISASI LUHKUM</th>
+                <th className="border border-slate-500 px-2.5 py-1.5 text-center">TOTAL PESERTA</th>
+              </tr>
+            </thead>
+            <tbody>
+              {chartData.map((row, idx) => (
+                <tr key={row.triwulan} className={idx % 2 === 0 ? 'bg-[#DCE9D0]' : 'bg-white'}>
+                  <td className="border border-slate-400 px-2.5 py-1 font-semibold">{row.triwulan}</td>
+                  <td className="border border-slate-400 px-2.5 py-1 text-center font-mono">{row.Target}</td>
+                  <td className="border border-slate-400 px-2.5 py-1 text-center font-mono font-bold">{row.Penkum}</td>
+                  <td className="border border-slate-400 px-2.5 py-1 text-center font-mono font-bold">{row.Luhkum}</td>
+                  <td className="border border-slate-400 px-2.5 py-1 text-center font-mono">{formatAngka(row.totalPeserta)} Org</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

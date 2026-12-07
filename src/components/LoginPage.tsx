@@ -4,13 +4,11 @@
  * 
  * Halaman Login Papan Data Peta Intelijen Kejaksaan Negeri Tabanan
  * Autentikasi menggunakan kredensial server-side .env (USER_LOGIN & USER_PASS)
- * melalui endpoint /api/login serta dukungan Supabase Auth jika dikonfigurasi.
  */
-
 import React, { useState } from 'react';
 import { Lock, User, AlertCircle, KeyRound } from 'lucide-react';
-import { supabase, isSupabaseConfigured } from '../services/supabaseClient';
-import { UserProfile, UserRole } from '../types';
+import { dataService } from '../services/dataService';
+import { UserProfile } from '../types';
 
 interface LoginPageProps {
   onLoginSuccess: (user: UserProfile) => void;
@@ -56,40 +54,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
       }
 
       if (res.ok && json?.success && json?.user) {
+        dataService.setAuthToken(typeof json.token === 'string' ? json.token : null);
         onLoginSuccess(json.user as UserProfile);
         return;
-      }
-
-      // Jika server belum mengatur USER_LOGIN / USER_PASS namun Supabase Auth dikonfigurasi
-      if ((res.status === 503 || !json) && isSupabaseConfigured && supabase) {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: username.trim(),
-          password
-        });
-
-        if (error) {
-          throw error;
-        }
-
-        if (data.user) {
-          const { data: profile } = await supabase
-            .from('profiles')
-            .select('*')
-            .eq('id', data.user.id)
-            .single();
-
-          const userObj: UserProfile = {
-            id: data.user.id,
-            email: data.user.email || username.trim(),
-            nama_lengkap: profile?.nama_lengkap || username.trim().split('@')[0],
-            nip: profile?.nip,
-            jabatan: profile?.jabatan || 'Aparatur Intelijen',
-            role: (profile?.role as UserRole) || 'penginput'
-          };
-
-          onLoginSuccess(userObj);
-          return;
-        }
       }
 
       setErrorMsg(

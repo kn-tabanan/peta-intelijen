@@ -3,10 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  * 
  * Data Service untuk Papan Peta Intelijen Kejaksaan Negeri Tabanan
- * Mendukung Supabase dengan RLS dan fallback offline / mock data store.
+ * Penyimpanan lokal terstruktur + token sesi otentikasi di memori.
  */
 
-import { supabase, isSupabaseConfigured } from './supabaseClient';
 import { KegiatanPeta, PeneranganHukum, UserProfile, UserRole } from '../types';
 import { KECAMATAN_COORDINATES } from '../config/symbols.config';
 
@@ -371,6 +370,16 @@ const INITIAL_PENKUM: PeneranganHukum[] = [
 ];
 
 class DataService {
+  private authTokenMemory: string | null = null;
+
+  setAuthToken(token: string | null): void {
+    this.authTokenMemory = token;
+  }
+
+  getAuthToken(): string | null {
+    return this.authTokenMemory;
+  }
+
   // Session / User saat ini (mengembalikan null jika belum login)
   getStoredSessionUser(): UserProfile | null {
     try {
@@ -391,6 +400,7 @@ class DataService {
   }
 
   clearSessionUser(): void {
+    this.authTokenMemory = null;
     try {
       localStorage.removeItem(STORAGE_KEY_USER);
     } catch {
@@ -413,20 +423,6 @@ class DataService {
   // KEGIATAN PETA (SIADIBIBAM D.IN.1 s.d. D.IN.6)
   // =========================================================================
   async getKegiatanList(): Promise<KegiatanPeta[]> {
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const { data, error } = await supabase
-          .from('kegiatan_peta')
-          .select('*')
-          .order('tanggal', { ascending: false });
-        if (!error && data && data.length > 0) {
-          return data as KegiatanPeta[];
-        }
-      } catch (err) {
-        console.warn('Supabase fetch error, fallback ke penyimpanan lokal:', err);
-      }
-    }
-
     // Local / In-memory storage
     try {
       const local = localStorage.getItem(STORAGE_KEY_KEGIATAN);
@@ -480,54 +476,7 @@ class DataService {
       updated_at: now
     };
 
-    if (isSupabaseConfigured && supabase) {
-      try {
-        if (kegiatan.id) {
-          const { data, error } = await supabase
-            .from('kegiatan_peta')
-            .update({
-              bidang: payload.bidang,
-              keterangan_sektor: payload.keterangan_sektor,
-              tanggal: payload.tanggal,
-              waktu: payload.waktu,
-              tempat: payload.tempat,
-              uraian: payload.uraian,
-              poin_tambahan: payload.poin_tambahan,
-              kecamatan: payload.kecamatan,
-              lat: payload.lat,
-              lng: payload.lng,
-              updated_at: now
-            })
-            .eq('id', kegiatan.id)
-            .select()
-            .single();
-          if (!error && data) return data as KegiatanPeta;
-        } else {
-          const { data, error } = await supabase
-            .from('kegiatan_peta')
-            .insert([{
-              bidang: payload.bidang,
-              keterangan_sektor: payload.keterangan_sektor,
-              tanggal: payload.tanggal,
-              waktu: payload.waktu,
-              tempat: payload.tempat,
-              uraian: payload.uraian,
-              poin_tambahan: payload.poin_tambahan,
-              kecamatan: payload.kecamatan,
-              lat: payload.lat,
-              lng: payload.lng,
-              created_by: currentUser.id
-            }])
-            .select()
-            .single();
-          if (!error && data) return data as KegiatanPeta;
-        }
-      } catch (err) {
-        console.warn('Supabase save error, fallback ke local:', err);
-      }
-    }
-
-    // Local storage fallback
+    // Local storage
     const list = await this.getKegiatanList();
     const index = list.findIndex(k => k.id === payload.id);
     if (index >= 0) {
@@ -540,15 +489,6 @@ class DataService {
   }
 
   async deleteKegiatan(id: string): Promise<boolean> {
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const { error } = await supabase.from('kegiatan_peta').delete().eq('id', id);
-        if (!error) return true;
-      } catch (err) {
-        console.warn('Supabase delete error:', err);
-      }
-    }
-
     const list = await this.getKegiatanList();
     const filtered = list.filter(k => k.id !== id);
     localStorage.setItem(STORAGE_KEY_KEGIATAN, JSON.stringify(filtered));
@@ -559,20 +499,6 @@ class DataService {
   // PENERANGAN DAN PENYULUHAN HUKUM (D.IN.7 s.d. D.IN.8)
   // =========================================================================
   async getPeneranganHukumList(): Promise<PeneranganHukum[]> {
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const { data, error } = await supabase
-          .from('penerangan_hukum')
-          .select('*')
-          .order('tanggal', { ascending: false });
-        if (!error && data && data.length > 0) {
-          return data as PeneranganHukum[];
-        }
-      } catch (err) {
-        console.warn('Supabase Penkum fetch error, fallback ke local:', err);
-      }
-    }
-
     try {
       const local = localStorage.getItem(STORAGE_KEY_PENKUM);
       if (local) return JSON.parse(local);
@@ -603,29 +529,6 @@ class DataService {
       created_at: now
     };
 
-    if (isSupabaseConfigured && supabase) {
-      try {
-        if (penkum.id) {
-          const { data, error } = await supabase
-            .from('penerangan_hukum')
-            .update(payload)
-            .eq('id', penkum.id)
-            .select()
-            .single();
-          if (!error && data) return data as PeneranganHukum;
-        } else {
-          const { data, error } = await supabase
-            .from('penerangan_hukum')
-            .insert([payload])
-            .select()
-            .single();
-          if (!error && data) return data as PeneranganHukum;
-        }
-      } catch (err) {
-        console.warn('Supabase save penkum error:', err);
-      }
-    }
-
     const list = await this.getPeneranganHukumList();
     const index = list.findIndex(p => p.id === payload.id);
     if (index >= 0) {
@@ -638,14 +541,6 @@ class DataService {
   }
 
   async deletePeneranganHukum(id: string): Promise<boolean> {
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const { error } = await supabase.from('penerangan_hukum').delete().eq('id', id);
-        if (!error) return true;
-      } catch (err) {
-        console.warn('Supabase delete penkum error:', err);
-      }
-    }
     const list = await this.getPeneranganHukumList();
     const filtered = list.filter(p => p.id !== id);
     localStorage.setItem(STORAGE_KEY_PENKUM, JSON.stringify(filtered));

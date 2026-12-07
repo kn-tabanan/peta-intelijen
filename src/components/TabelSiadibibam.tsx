@@ -81,7 +81,7 @@ export const TabelSiadibibam: React.FC<TabelSiadibibamProps> = ({
   return (
     <div className="space-y-6">
       {/* 1. Bidang Tabs (D.IN.1 s.d. D.IN.6) - Responsive Grid Tanpa Scroll */}
-      <div className="bg-[#202D34] p-3 rounded-lg border border-[#374853] shadow-sm">
+      <div className="bg-[#202D34] p-3 rounded-lg border border-[#374853] shadow-sm print:hidden">
         <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">
           Pilih Papan Bidang Intelijen:
         </div>
@@ -146,7 +146,7 @@ export const TabelSiadibibam: React.FC<TabelSiadibibamProps> = ({
           {canAdd && (
             <button
               onClick={onTambah}
-              className="flex items-center gap-2 px-4 py-2 bg-[#8DC21F] hover:bg-[#9dd824] active:bg-[#7db019] text-[#1B292F] font-bold text-xs rounded-md shadow-sm transition-colors whitespace-nowrap shrink-0 self-start md:self-auto"
+              className="flex items-center gap-2 px-4 py-2 bg-[#8DC21F] hover:bg-[#9dd824] active:bg-[#7db019] text-[#1B292F] font-bold text-xs rounded-md shadow-sm transition-colors whitespace-nowrap shrink-0 self-start md:self-auto print:hidden"
             >
               <Plus className="w-4 h-4" />
               <span>Input Kegiatan SIADIBIBAM</span>
@@ -154,8 +154,16 @@ export const TabelSiadibibam: React.FC<TabelSiadibibamProps> = ({
           )}
         </div>
 
+        {/* Ringkasan Filter Aktif khusus saat dicetak */}
+        {(filterKecamatan !== 'SEMUA' || filterTriwulan !== 'SEMUA' || filterSektor !== 'SEMUA' || searchTerm.trim() !== '') && (
+          <div className="hidden print:block text-[10.5px] font-mono text-slate-700 pt-1">
+            Filter Cetak: Kec. {filterKecamatan} · TW {filterTriwulan} · Sektor {filterSektor}
+            {searchTerm.trim() ? ` · Kata kunci "${searchTerm.trim()}"` : ''}
+          </div>
+        )}
+
         {/* Filter Bar Controls */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs print:hidden">
           {/* Search bar */}
           <div className="relative">
             <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
@@ -221,18 +229,18 @@ export const TabelSiadibibam: React.FC<TabelSiadibibamProps> = ({
       <div className="bg-[#202D34] rounded-lg border border-[#374853] overflow-hidden shadow-lg w-full">
         
         {/* A. Tampilan Tabel Desktop & Tablet (md ke atas, 100% Fluid Tanpa Scroll Horizontal) */}
-        <div className="hidden md:block w-full">
+        <div className="hidden md:block print-force-table w-full">
           <table className="w-full text-left border-collapse">
             {/* Header Kolom Hijau Kejaksaan */}
             <thead>
               <tr className="bg-[#8DC21F] text-[#1B292F] font-extrabold text-xs tracking-wider border-b-2 border-[#7db019]">
                 <th className="py-3 px-2 text-center w-10 border-r border-[#7db019]">NO</th>
-                <th className="py-3 px-3 w-56 lg:w-60 border-r border-[#7db019]">SIMBOL SEKTOR</th>
+                <th className="py-3 px-3 w-56 lg:w-60 print:w-36 border-r border-[#7db019]">SIMBOL SEKTOR</th>
                 <th className="py-3 px-4 border-r border-[#7db019]">
                   SIADIBIBAM / 5W+1H (URAIAN PERISTIWA INTELIJEN)
                 </th>
-                <th className="py-3 px-3 w-52 border-r border-[#7db019]">KETERANGAN & WAKTU</th>
-                <th className="py-3 px-2 text-center w-16">AKSI</th>
+                <th className="py-3 px-3 w-52 print:w-40 border-r border-[#7db019]">KETERANGAN & WAKTU</th>
+                <th className="py-3 px-2 text-center w-16 print:hidden">AKSI</th>
               </tr>
             </thead>
 
@@ -301,7 +309,7 @@ export const TabelSiadibibam: React.FC<TabelSiadibibamProps> = ({
                           <span className="font-bold">Kec. {item.kecamatan}</span>
                         </div>
 
-                        <div className={`text-[11px] ${isLightRow ? 'text-slate-800' : 'text-slate-300'} line-clamp-2`} title={item.tempat}>
+                        <div className={`text-[11px] ${isLightRow ? 'text-slate-800' : 'text-slate-300'} line-clamp-2 print:line-clamp-none`} title={item.tempat}>
                           {item.tempat}
                         </div>
 
@@ -318,7 +326,7 @@ export const TabelSiadibibam: React.FC<TabelSiadibibamProps> = ({
                         {item.lat && item.lng && (
                           <button
                             onClick={() => onViewOnMap(item)}
-                            className={`mt-1 text-[10px] font-semibold flex items-center gap-1 hover:underline ${
+                            className={`mt-1 text-[10px] font-semibold flex items-center gap-1 hover:underline print:hidden ${
                               isLightRow ? 'text-emerald-900 font-bold' : 'text-[#8DC21F]'
                             }`}
                           >
@@ -328,7 +336,7 @@ export const TabelSiadibibam: React.FC<TabelSiadibibamProps> = ({
                       </td>
 
                       {/* AKSI */}
-                      <td className="py-3 px-2 text-center align-top space-y-1">
+                      <td className="py-3 px-2 text-center align-top space-y-1 print:hidden">
                         {canEditRow(item) ? (
                           <div className="flex flex-col gap-1 items-center">
                             <button
@@ -367,7 +375,7 @@ export const TabelSiadibibam: React.FC<TabelSiadibibamProps> = ({
         </div>
 
         {/* B. Tampilan Kartu Responsif untuk Layar Sempit / Mobile (Zero Horizontal Scroll) */}
-        <div className="md:hidden divide-y divide-[#374853]/60">
+        <div className="md:hidden print-hide-mobile divide-y divide-[#374853]/60">
           {filteredData.length === 0 ? (
             <div className="py-8 text-center text-slate-400 bg-[#25333B] p-4 text-xs">
               <Filter className="w-7 h-7 text-slate-500 mx-auto mb-2" />

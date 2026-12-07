@@ -25,13 +25,16 @@ import GrafikPenkum from './components/GrafikPenkum';
 import GrafikPerkara from './components/GrafikPerkara';
 import FormKegiatan from './components/FormKegiatan';
 import LoginPage from './components/LoginPage';
+import { PrintHeaderA4, PrintSignatureA4 } from './components/PrintHeaderA4';
+import PrintA4Modal, { PrintA4Options, PrintOrientation } from './components/PrintA4Modal';
+import PrintFullReportA4 from './components/PrintFullReportA4';
 
 import { dataService } from './services/dataService';
 import { exportToPptx } from './services/pptxExportService';
 import { getPerkaraProvider } from './services/perkaraProvider';
-import { KegiatanPeta, PeneranganHukum, UserProfile, UserRole } from './types';
-import { BidangIntelijen } from './config/symbols.config';
-import { CheckCircle2, AlertCircle } from 'lucide-react';
+import { KegiatanPeta, PeneranganHukum, PerkaraStatTahun, UserProfile, UserRole } from './types';
+import { BIDANG_CONFIG, BidangIntelijen } from './config/symbols.config';
+import { CheckCircle2, Printer, SlidersHorizontal } from 'lucide-react';
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
@@ -60,9 +63,153 @@ export default function App() {
   // Toast feedback state
   const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'info' } | null>(null);
 
+  // A4 Print states
+  const allBidangKeys = Object.keys(BIDANG_CONFIG) as BidangIntelijen[];
+  const getRecommendedOrientation = (tab: string): PrintOrientation => {
+    if (tab === 'tabel-bidang' || tab === 'peta' || tab === 'grafik-penkum' || tab === 'grafik-perkara') {
+      return 'landscape';
+    }
+    return 'portrait';
+  };
+
+  const [showPrintModal, setShowPrintModal] = useState<boolean>(false);
+  const [isPrintingFull, setIsPrintingFull] = useState<boolean>(false);
+  const [perkaraForPrint, setPerkaraForPrint] = useState<PerkaraStatTahun[]>([]);
+  const [printOptions, setPrintOptions] = useState<PrintA4Options>({
+    scope: 'active',
+    orientation: 'portrait',
+    includeKop: true,
+    includeSignature: true,
+    sections: {
+      ringkasan: true,
+      bidangList: allBidangKeys,
+      penkum: true,
+      perkara: true
+    }
+  });
+
+  // Terapkan aturan @page ukuran A4 (Portrait / Landscape) secara dinamis
+  useEffect(() => {
+    const styleId = 'dynamic-a4-page-style';
+    let styleEl = document.getElementById(styleId) as HTMLStyleElement | null;
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = styleId;
+      document.head.appendChild(styleEl);
+    }
+    const marginVal = printOptions.orientation === 'landscape' ? '10mm 11mm' : '12mm 13mm';
+    styleEl.textContent = `@media print { @page { size: A4 ${printOptions.orientation}; margin: ${marginVal}; } }`;
+  }, [printOptions.orientation]);
+
+  // Sinkronkan orientasi bawaan saat tab berubah agar Ctrl+P langsung optimal
+  useEffect(() => {
+    setPrintOptions((prev) => ({
+      ...prev,
+      orientation: getRecommendedOrientation(activeTab)
+    }));
+  }, [activeTab]);
+
+  // Kembalikan state setelah dialog cetak ditutup
+  useEffect(() => {
+    const handleAfterPrint = () => {
+      document.body.classList.remove('is-printing-full');
+      setIsPrintingFull(false);
+    };
+    window.addEventListener('afterprint', handleAfterPrint);
+    return () => {
+      window.removeEventListener('afterprint', handleAfterPrint);
+      document.body.classList.remove('is-printing-full');
+    };
+  }, []);
+
   const showToast = (text: string, type: 'success' | 'info' = 'success') => {
     setToastMessage({ text, type });
     setTimeout(() => setToastMessage(null), 4000);
+  };
+
+  // Eksekusi cetak ke A4 (Halaman Aktif atau Laporan Lengkap)
+  const triggerPrintA4 = async (opts: PrintA4Options) => {
+    setPrintOptions(opts);
+    setShowPrintModal(false);
+
+    if (opts.scope === 'full') {
+      try {
+        const provider = getPerkaraProvider();
+        const currentYear = new Date().getFullYear();
+        const res = await provider.getPerkara(currentYear - 4, currentYear);
+        setPerkaraForPrint(res.data || []);
+      } catch {
+        setPerkaraForPrint([]);
+      }
+      document.body.classList.add('is-printing-full');
+      setIsPrintingFull(true);
+    } else {
+      document.body.classList.remove('is-printing-full');
+      setIsPrintingFull(false);
+    }
+
+    // Beri jeda singkat agar DOM & @page style terpasang sebelum dialog cetak muncul
+    setTimeout(() => {
+      window.print();
+    }, 150);
+  };
+
+  const handleQuickPrintActive = () => {
+    const recommended = getRecommendedOrientation(activeTab);
+    triggerPrintA4({
+      ...printOptions,
+      scope: 'active',
+      orientation: recommended
+    });
+  };
+
+  const getActivePrintMeta = (): { judul: string; kode: string; subJudul: string } => {
+    switch (activeTab) {
+      case 'dashboard':
+        return {
+          judul: 'RINGKASAN PAPAN DATA PETA INTELIJEN',
+          kode: 'D.IN.1 – D.IN.11',
+          subJudul: 'Rekapitulasi Kegiatan Intelijen per Bidang, Triwulan, dan 10 Kecamatan Kabupaten Tabanan'
+        };
+      case 'tabel-bidang': {
+        const meta = BIDANG_CONFIG[selectedBidang];
+        return {
+          judul: meta.judulPapan,
+          kode: `SLIDE ${meta.kodeSlide}`,
+          subJudul: meta.deskripsi
+        };
+      }
+      case 'peta':
+        return {
+          judul: 'PETA SEBARAN POTENSI INTELIJEN WILAYAH KABUPATEN TABANAN',
+          kode: 'SLIDE D.IN.2',
+          subJudul: 'Pemetaan 10 Kecamatan Wilayah Hukum Kejaksaan Negeri Tabanan'
+        };
+      case 'penkum':
+        return {
+          judul: 'DATA PENERANGAN DAN PENYULUHAN HUKUM (PENKUM / LUHKUM)',
+          kode: 'SLIDE D.IN.7 – D.IN.8',
+          subJudul: 'Pembinaan Masyarakat Taat Hukum, Jaksa Masuk Sekolah, dan Jaksa Menyapa'
+        };
+      case 'grafik-penkum':
+        return {
+          judul: 'GRAFIK TARGET VS REALISASI PENERANGAN & PENYULUHAN HUKUM',
+          kode: 'SLIDE D.IN.9',
+          subJudul: 'Capaian Pelaksanaan Kegiatan Intelijen Yustisial Bidang Hukum per Triwulan'
+        };
+      case 'grafik-perkara':
+        return {
+          judul: 'GRAFIK SUMMARY PENANGANAN PERKARA KEJAKSAAN NEGERI TABANAN',
+          kode: 'SLIDE D.IN.11',
+          subJudul: 'Statistik 5 Tahun Terakhir (Tipikor, Narkotika, Terorisme & Perhatian Masyarakat)'
+        };
+      default:
+        return {
+          judul: 'PAPAN DATA PETA INTELIJEN KEJAKSAAN NEGERI TABANAN',
+          kode: 'D.IN',
+          subJudul: ''
+        };
+    }
   };
 
   // Muat data kegiatan dan penkum
@@ -134,14 +281,15 @@ export default function App() {
     try {
       setIsExporting(true);
       const provider = getPerkaraProvider();
-      const perkaraRes = await provider.getPerkara(2022, 2026);
+      const currentYear = new Date().getFullYear();
+      const perkaraRes = await provider.getPerkara(currentYear - 4, currentYear);
       const perkaraList = Array.isArray(perkaraRes) ? perkaraRes : perkaraRes.data;
 
       const fileName = await exportToPptx({
         kegiatanList,
         penkumList,
         perkaraList,
-        tahun: 2025
+        tahun: currentYear
       });
 
       showToast(`Slide PPTX berhasil diunduh: ${fileName}`);
@@ -203,66 +351,141 @@ export default function App() {
         
         {/* Toast Notification */}
         {toastMessage && (
-          <div className="fixed bottom-6 right-6 z-50 bg-[#1A262D] border border-[#8DC21F] text-slate-100 px-4 py-3 rounded-lg shadow-2xl flex items-center gap-3 text-xs animate-in slide-in-from-bottom-3 duration-200">
+          <div className="fixed bottom-6 right-6 z-50 bg-[#1A262D] border border-[#8DC21F] text-slate-100 px-4 py-3 rounded-lg shadow-2xl flex items-center gap-3 text-xs animate-in slide-in-from-bottom-3 duration-200 print:hidden">
             <CheckCircle2 className="w-4 h-4 text-[#8DC21F] shrink-0" />
             <span className="font-medium">{toastMessage.text}</span>
           </div>
         )}
 
-        {/* Dynamic Tab Views */}
-        {activeTab === 'dashboard' && (
-          <DashboardOverview
+        {/* Compact A4 Print Action Bar (Tidak memenuhi Navbar atas) */}
+        <div className="mb-4 bg-[#202D34] border border-[#374853] rounded-lg px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs shadow-sm print:hidden">
+          <div className="flex items-center gap-2 text-slate-300">
+            <Printer className="w-4 h-4 text-[#8DC21F] shrink-0" />
+            <span>
+              Siap Cetak Kertas <strong className="text-white font-mono">A4</strong>
+              <span className="hidden sm:inline text-slate-400">
+                {' '}· Disarankan {getRecommendedOrientation(activeTab) === 'landscape' ? 'Mendatar (Landscape)' : 'Tegak (Portrait)'} untuk tampilan ini
+              </span>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleQuickPrintActive}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#8DC21F] hover:bg-[#9dd824] text-[#1B292F] font-bold transition-colors shadow-sm"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>Cetak Halaman Ini (A4)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowPrintModal(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#2B3A42] hover:bg-[#344650] text-slate-100 border border-[#3E525E] font-semibold transition-colors"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[#8DC21F]" />
+              <span>Atur & Laporan Lengkap A4</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Active View Wrapper untuk Cetak Halaman Aktif */}
+        <div id="a4-active-view">
+          {printOptions.includeKop && (() => {
+            const meta = getActivePrintMeta();
+            return (
+              <PrintHeaderA4
+                judulDokumen={meta.judul}
+                kodeSlide={meta.kode}
+                subJudul={meta.subJudul}
+                orientasi={printOptions.orientation}
+              />
+            );
+          })()}
+
+          {/* Dynamic Tab Views */}
+          {activeTab === 'dashboard' && (
+            <DashboardOverview
+              kegiatanList={kegiatanList}
+              penkumList={penkumList}
+              onNavigateTab={(tab) => setActiveTab(tab)}
+              onSelectBidang={(b) => setSelectedBidang(b)}
+            />
+          )}
+
+          {activeTab === 'tabel-bidang' && (
+            <TabelSiadibibam
+              kegiatanList={kegiatanList}
+              currentUser={currentUser}
+              selectedBidang={selectedBidang}
+              onSelectBidang={setSelectedBidang}
+              onTambah={() => {
+                setEditingKegiatan(null);
+                setShowFormModal(true);
+              }}
+              onUbah={(k) => {
+                setEditingKegiatan(k);
+                setShowFormModal(true);
+              }}
+              onHapus={handleDeleteKegiatan}
+              onViewOnMap={handleViewOnMap}
+            />
+          )}
+
+          {activeTab === 'peta' && (
+            <PetaTabanan
+              kegiatanList={kegiatanList}
+              selectedKegiatan={highlightedKegiatan}
+              onSelectKegiatan={(k) => setHighlightedKegiatan(k)}
+            />
+          )}
+
+          {activeTab === 'penkum' && (
+            <PenkumLuhkumView
+              penkumList={penkumList}
+              currentUser={currentUser}
+              onSavePenkum={handleSavePenkum}
+              onDeletePenkum={handleDeletePenkum}
+            />
+          )}
+
+          {activeTab === 'grafik-penkum' && (
+            <GrafikPenkum penkumList={penkumList} />
+          )}
+
+          {activeTab === 'grafik-perkara' && (
+            <GrafikPerkara penkumList={penkumList} userRole={currentUser.role} />
+          )}
+
+          {printOptions.includeSignature && (
+            <PrintSignatureA4 printedBy={currentUser.nama_lengkap} />
+          )}
+        </div>
+
+        {/* Laporan Lengkap Multi-Halaman A4 (Hanya saat mencetak Laporan Lengkap) */}
+        {isPrintingFull && (
+          <PrintFullReportA4
             kegiatanList={kegiatanList}
             penkumList={penkumList}
-            onNavigateTab={(tab) => setActiveTab(tab)}
-            onSelectBidang={(b) => setSelectedBidang(b)}
+            perkaraList={perkaraForPrint}
+            orientation={printOptions.orientation}
+            includeKop={printOptions.includeKop}
+            includeSignature={printOptions.includeSignature}
+            sections={printOptions.sections}
+            printedBy={currentUser.nama_lengkap}
           />
-        )}
-
-        {activeTab === 'tabel-bidang' && (
-          <TabelSiadibibam
-            kegiatanList={kegiatanList}
-            currentUser={currentUser}
-            selectedBidang={selectedBidang}
-            onSelectBidang={setSelectedBidang}
-            onTambah={() => {
-              setEditingKegiatan(null);
-              setShowFormModal(true);
-            }}
-            onUbah={(k) => {
-              setEditingKegiatan(k);
-              setShowFormModal(true);
-            }}
-            onHapus={handleDeleteKegiatan}
-            onViewOnMap={handleViewOnMap}
-          />
-        )}
-
-        {activeTab === 'peta' && (
-          <PetaTabanan
-            kegiatanList={kegiatanList}
-            selectedKegiatan={highlightedKegiatan}
-            onSelectKegiatan={(k) => setHighlightedKegiatan(k)}
-          />
-        )}
-
-        {activeTab === 'penkum' && (
-          <PenkumLuhkumView
-            penkumList={penkumList}
-            currentUser={currentUser}
-            onSavePenkum={handleSavePenkum}
-            onDeletePenkum={handleDeletePenkum}
-          />
-        )}
-
-        {activeTab === 'grafik-penkum' && (
-          <GrafikPenkum penkumList={penkumList} />
-        )}
-
-        {activeTab === 'grafik-perkara' && (
-          <GrafikPerkara penkumList={penkumList} />
         )}
       </main>
+
+      {/* Modal Pengaturan Cetak A4 */}
+      <PrintA4Modal
+        isOpen={showPrintModal}
+        activeTab={activeTab}
+        selectedBidang={selectedBidang}
+        defaultOrientation={getRecommendedOrientation(activeTab)}
+        onClose={() => setShowPrintModal(false)}
+        onConfirmPrint={triggerPrintA4}
+      />
 
       {/* 3. Modal Form Tambah/Ubah Kegiatan SIADIBIBAM */}
       {showFormModal && (
@@ -278,7 +501,7 @@ export default function App() {
       )}
 
       {/* 4. Footer Resmi Kejaksaan */}
-      <footer className="bg-[#1F2B32] border-t border-[#374853] py-4 text-center text-xs text-slate-400 mt-auto">
+      <footer className="bg-[#1F2B32] border-t border-[#374853] py-4 text-center text-xs text-slate-400 mt-auto print:hidden">
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="font-bold text-slate-300">KEJAKSAAN NEGERI TABANAN</span>

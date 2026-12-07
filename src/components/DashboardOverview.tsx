@@ -6,7 +6,7 @@
  * Ringkasan jumlah kegiatan per bidang (D.IN.1 s.d. D.IN.6), per triwulan, dan per kecamatan
  */
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { KegiatanPeta, PeneranganHukum } from '../types';
 import { BIDANG_CONFIG, BidangIntelijen, KECAMATAN_TABANAN } from '../config/symbols.config';
 import { getTriwulan, formatTanggalIndonesia } from '../utils/formatters';
@@ -20,8 +20,6 @@ import {
   TrendingUp,
   Database
 } from 'lucide-react';
-import { isSupabaseConfigured } from '../services/supabaseClient';
-import { isPerkaraMockMode } from '../services/perkaraProvider';
 
 interface DashboardOverviewProps {
   kegiatanList: KegiatanPeta[];
@@ -36,6 +34,25 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
   onNavigateTab,
   onSelectBidang
 }) => {
+  const [neonConnected, setNeonConnected] = useState<boolean>(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/perkara?action=db-status')
+      .then((r) => r.json())
+      .then((json) => {
+        if (active && typeof json?.dbConnected === 'boolean') {
+          setNeonConnected(json.dbConnected);
+        }
+      })
+      .catch(() => {
+        // ignore
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Hitung jumlah per bidang
   const countsByBidang = Object.keys(BIDANG_CONFIG).map((bKey) => {
     const meta = BIDANG_CONFIG[bKey as BidangIntelijen];
@@ -86,11 +103,11 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
           <div className="flex items-center justify-between">
             <span className="text-slate-400">Database:</span>
             <span className={`font-mono text-[11px] font-bold px-2 py-0.5 rounded ${
-              isSupabaseConfigured
+              neonConnected
                 ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/40'
                 : 'bg-amber-950 text-amber-300 border border-amber-500/40'
             }`}>
-              {isSupabaseConfigured ? 'Supabase RLS Active' : 'Local Mock Store'}
+              {neonConnected ? 'Neon PostgreSQL Active' : 'Local Archive Store'}
             </span>
           </div>
 
@@ -118,10 +135,10 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
             <Layers className="w-4 h-4 text-[#8DC21F]" />
             <span>Rekapitulasi Kegiatan per Bidang Intelijen</span>
           </h2>
-          <span className="text-xs text-slate-400">Klik kartu untuk membuka tabel papan</span>
+          <span className="text-xs text-slate-400 print:hidden">Klik kartu untuk membuka tabel papan</span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 print:grid-cols-5 gap-3.5 print-avoid-break">
           {countsByBidang.map(({ bidang, meta, total }) => (
             <button
               key={bidang}
@@ -152,7 +169,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                     Kegiatan
                   </span>
                 </span>
-                <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-[#8DC21F] group-hover:translate-x-1 transition-all" />
+                <ArrowRight className="w-4 h-4 text-slate-500 group-hover:text-[#8DC21F] group-hover:translate-x-1 transition-all print:hidden" />
               </div>
             </button>
           ))}
@@ -160,7 +177,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
       </div>
 
       {/* 3. Dua Kolom: Rekap per Triwulan & Rekap per 10 Kecamatan */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 print:grid-cols-2 gap-5 print-avoid-break">
         
         {/* Kolom Kiri: Rekapitulasi per Triwulan */}
         <div className="bg-[#202D34] p-5 rounded-lg border border-[#374853] shadow-md space-y-4">
@@ -194,7 +211,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
             ))}
           </div>
 
-          <div className="bg-[#1A262D] p-3 rounded border border-[#2B3A42] flex items-center justify-between text-xs">
+          <div className="bg-[#1A262D] p-3 rounded border border-[#2B3A42] flex items-center justify-between text-xs print:hidden">
             <span className="text-slate-300">Penyuluhan dan Penerangan Hukum:</span>
             <button
               onClick={() => onNavigateTab('penkum')}
@@ -215,7 +232,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
             </h3>
             <button
               onClick={() => onNavigateTab('peta')}
-              className="text-xs text-[#8DC21F] hover:underline font-bold flex items-center gap-1"
+              className="text-xs text-[#8DC21F] hover:underline font-bold flex items-center gap-1 print:hidden"
             >
               <span>Lihat di Peta</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -240,7 +257,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
       </div>
 
       {/* 4. Rekap Catatan Peristiwa Terbaru */}
-      <div className="bg-[#202D34] p-5 rounded-lg border border-[#374853] shadow-md space-y-3">
+      <div className="bg-[#202D34] p-5 rounded-lg border border-[#374853] shadow-md space-y-3 print-avoid-break">
         <div className="flex items-center justify-between pb-2 border-b border-[#2B3A42]">
           <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
             <FileText className="w-4 h-4 text-[#8DC21F]" />
@@ -248,7 +265,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
           </h3>
           <button
             onClick={() => onNavigateTab('tabel-bidang')}
-            className="text-xs text-[#8DC21F] hover:underline font-semibold"
+            className="text-xs text-[#8DC21F] hover:underline font-semibold print:hidden"
           >
             Lihat Semua Tabel
           </button>
@@ -266,7 +283,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                     Kec. {item.kecamatan} · {formatTanggalIndonesia(item.tanggal)}
                   </span>
                 </div>
-                <p className="font-serif text-[12px] text-slate-200 line-clamp-2">
+                <p className="font-serif text-[12px] text-slate-200 line-clamp-2 print:line-clamp-none">
                   {item.uraian}
                 </p>
               </div>
@@ -276,7 +293,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
                   onSelectBidang(item.bidang);
                   onNavigateTab('tabel-bidang');
                 }}
-                className="px-2.5 py-1 bg-[#2B3A42] hover:bg-[#344650] text-[#8DC21F] rounded text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors"
+                className="px-2.5 py-1 bg-[#2B3A42] hover:bg-[#344650] text-[#8DC21F] rounded text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors print:hidden"
               >
                 Buka
               </button>

@@ -60,7 +60,7 @@ export const SimbolSektor: React.FC<SimbolSektorProps> = ({
       label: 'text-[11px]'
     },
     md: {
-      box: 'w-44 h-26 sm:w-48 sm:h-28',
+      box: 'w-44 h-26 sm:w-48 sm:h-28 print:w-28 print:h-18',
       img: 'p-1.5',
       icon: 'w-9 h-9',
       label: 'text-xs font-bold'
@@ -135,7 +135,7 @@ export const SimbolSektor: React.FC<SimbolSektorProps> = ({
 
           {/* Quick Zoom Icon Overlay on Hover */}
           {allowZoom && (
-            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
+            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none print:hidden">
               <span className="bg-[#1B292F]/90 text-[#8DC21F] border border-[#8DC21F] text-[10px] font-bold px-2 py-1 rounded flex items-center gap-1 shadow-md">
                 <Maximize2 className="w-3 h-3" />
                 <span>Perbesar HD</span>

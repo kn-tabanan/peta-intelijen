@@ -6,6 +6,7 @@
  * Memverifikasi login menggunakan Environment Variables server-side:
  * - USER_LOGIN
  * - USER_PASS
+ * Mengembalikan profil user dan session token HMAC-SHA256 berbatas waktu.
  */
 
 import type { IncomingMessage, ServerResponse } from 'http';
@@ -15,11 +16,34 @@ function safeCompare(a: string, b: string): boolean {
   const bufA = Buffer.from(a, 'utf8');
   const bufB = Buffer.from(b, 'utf8');
   if (bufA.length !== bufB.length) {
-    // Tetap lakukan perbandingan konstan agar timing attack tidak efektif
     crypto.timingSafeEqual(bufA, bufA);
     return false;
   }
   return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function getSigningKey(envUser: string, envPass: string): Buffer {
+  const configuredSecret = process.env.AUTH_SESSION_SECRET;
+  if (configuredSecret && configuredSecret.trim().length >= 16) {
+    return crypto.createHash('sha256').update(configuredSecret.trim()).digest();
+  }
+  return crypto
+    .createHmac('sha256', 'kejari-tabanan-session-key')
+    .update(`${envUser}:${envPass}`)
+    .digest();
+}
+
+function createSessionToken(username: string, role: string, signingKey: Buffer): string {
+  const payload = Buffer.from(
+    JSON.stringify({
+      sub: username,
+      role,
+      exp: Date.now() + 12 * 60 * 60 * 1000 // 12 jam
+    }),
+    'utf8'
+  ).toString('base64url');
+  const sig = crypto.createHmac('sha256', signingKey).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
 }
 
 async function readJsonBody(req: IncomingMessage & { body?: any }): Promise<any> {
@@ -105,10 +129,13 @@ export default async function handler(
     }
 
     const displayEmail = envUser.includes('@') ? envUser : `${envUser}@kejari-tabanan.go.id`;
+    const signingKey = getSigningKey(envUser.trim(), envPass);
+    const token = createSessionToken(displayEmail, 'admin', signingKey);
 
     res.statusCode = 200;
     res.end(JSON.stringify({
       success: true,
+      token,
       user: {
         id: 'usr-admin-env',
         email: displayEmail,

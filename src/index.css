@@ -85,3 +85,166 @@
   transform: scale(1.15);
   z-index: 1000 !important;
 }
+
+/* =========================================================================
+   ATURAN CETAK KERTAS A4 (210mm x 297mm)
+   ========================================================================= */
+@page {
+  size: A4 portrait;
+  margin: 12mm 13mm;
+}
+
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  html,
+  body,
+  #root,
+  main {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+    overflow: visible !important;
+    max-width: none !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Sembunyikan UI interaktif, navigasi, header, footer saat mencetak */
+  header,
+  footer,
+  .print\:hidden {
+    display: none !important;
+  }
+
+  /* Saat mencetak Laporan Lengkap, sembunyikan view halaman aktif agar tidak ganda */
+  body.is-printing-full #a4-active-view {
+    display: none !important;
+  }
+
+  body.is-printing-full #a4-full-report {
+    display: block !important;
+  }
+
+  /* Paksa tampilan tabel desktop tampil di kertas A4 meski lebar CSS < 768px (Portrait) */
+  .print-force-table {
+    display: block !important;
+  }
+
+  .print-hide-mobile {
+    display: none !important;
+  }
+
+  /* Ubah surface gelap (#202D34, #2B3A42, #1A262D, #25333B) menjadi kertas putih bersih */
+  #a4-active-view .bg-\[\#202D34\],
+  #a4-active-view .bg-\[\#2B3A42\],
+  #a4-active-view .bg-\[\#1A262D\],
+  #a4-active-view .bg-\[\#25333B\],
+  #a4-active-view .bg-\[\#1F2B32\],
+  #a4-active-view .bg-\[\#182329\],
+  #a4-active-view .bg-\[\#1E2B32\],
+  #a4-active-view .bg-\[\#1B292F\] {
+    background-color: #ffffff !important;
+    border-color: #cbd5e1 !important;
+  }
+
+  /* Pertahankan header hijau Kejaksaan & baris hijau muda papan peta */
+  #a4-active-view tr.bg-\[\#8DC21F\],
+  #a4-active-view .bg-\[\#8DC21F\],
+  #a4-full-report .bg-\[\#8DC21F\] {
+    background-color: #8DC21F !important;
+    color: #1B292F !important;
+  }
+
+  #a4-active-view tr.bg-\[\#DCE9D0\],
+  #a4-full-report tr.bg-\[\#DCE9D0\] {
+    background-color: #DCE9D0 !important;
+    color: #1B292F !important;
+  }
+
+  /* Ubah teks terang menjadi tinta gelap tajam agar mudah dibaca di kertas putih */
+  #a4-active-view .text-white,
+  #a4-active-view .text-slate-100,
+  #a4-active-view .text-slate-200 {
+    color: #0f172a !important;
+  }
+
+  #a4-active-view .text-slate-300,
+  #a4-active-view .text-slate-400 {
+    color: #334155 !important;
+  }
+
+  /* Aksen hijau pada judul/label di atas kertas putih dipergelap agar kontras */
+  #a4-active-view h2.text-\[\#8DC21F\],
+  #a4-active-view h3.text-\[\#8DC21F\],
+  #a4-active-view span.text-\[\#8DC21F\],
+  #a4-active-view strong.text-\[\#8DC21F\] {
+    color: #3f6212 !important;
+  }
+
+  /* Badge kode slide tetap hijau dengan teks gelap */
+  #a4-active-view span.bg-\[\#8DC21F\] {
+    background-color: #8DC21F !important;
+    color: #1B292F !important;
+  }
+
+  /* Tabel multi-halaman rapi */
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    page-break-inside: auto;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr,
+  .print-avoid-break {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .print-page-break {
+    break-before: page !important;
+    page-break-before: always !important;
+  }
+
+  /* Hilangkan overflow scroll yang memotong konten pada Penkum & Kartu */
+  .print-expand-scroll {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  /* Perbaiki kontras grafik Recharts SVG di atas kertas putih */
+  .recharts-cartesian-grid line {
+    stroke: #cbd5e1 !important;
+    opacity: 0.8 !important;
+  }
+
+  .recharts-text,
+  .recharts-cartesian-axis-tick-value,
+  .recharts-cartesian-axis-tick-value tspan {
+    fill: #1e293b !important;
+  }
+
+  .recharts-legend-item-text {
+    color: #0f172a !important;
+  }
+
+  /* Hentikan animasi saat mencetak */
+  .animate-pulse,
+  .animate-spin,
+  .animate-bounce {
+    animation: none !important;
+  }
+}
+

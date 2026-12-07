@@ -339,7 +339,7 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
     <div className="space-y-4 w-full">
       
       {/* 1. Toolbar Kontrol Peta & Mode Switcher */}
-      <div className="bg-[#202D34] p-3.5 rounded-lg border border-[#374853] flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs shadow-sm">
+      <div className="bg-[#202D34] p-3.5 rounded-lg border border-[#374853] flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs shadow-sm print:hidden">
         
         {/* Filter Toolbar */}
         <div className="flex flex-wrap items-center gap-2">
@@ -445,7 +445,7 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
           </div>
 
           {/* Kecamatan Quick Selector Pills (Tanpa Scroll) */}
-          <div className="flex flex-wrap items-center gap-1.5 py-1">
+          <div className="flex flex-wrap items-center gap-1.5 py-1 print:hidden">
             <span className="text-[11px] font-semibold text-slate-400 mr-1">Klik Kecamatan:</span>
             {KECAMATAN_TABANAN.map((kec) => {
               const isCurrent = activeKecamatan === kec;
@@ -474,11 +474,11 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
           </div>
 
           {/* Main Display: Map on the Left + Matching Leader Line Cards on the Right */}
-          <div ref={boardContainerRef} className="relative grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch min-h-[580px]">
+          <div ref={boardContainerRef} className="relative grid grid-cols-1 lg:grid-cols-12 print:grid-cols-12 gap-6 items-stretch min-h-[580px] print:min-h-0 print-avoid-break">
             
             {/* SVG Continuous Solid Leader Lines (Menghubungkan titik kecamatan ke kartu secara solid, kontinu, tanpa terpotong) */}
             {leaderLines.length > 0 && (
-              <svg className="absolute inset-0 w-full h-full pointer-events-none z-30 hidden lg:block overflow-visible">
+              <svg className="absolute inset-0 w-full h-full pointer-events-none z-30 hidden lg:block print:block overflow-visible">
                 <defs>
                   <filter id="solidLineGlow" x="-20%" y="-20%" width="140%" height="140%">
                     <feDropShadow dx="0" dy="0" stdDeviation="2.5" floodColor="#8DC21F" floodOpacity="0.85" />
@@ -532,7 +532,7 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
             )}
 
             {/* Left Section (col-span-7): The Tabanan Map */}
-            <div className="lg:col-span-7 relative bg-[#202D34] rounded-lg border border-[#374853] overflow-hidden flex flex-col items-center justify-center p-2 sm:p-4 shadow-inner">
+            <div className="lg:col-span-7 print:col-span-7 relative bg-[#202D34] rounded-lg border border-[#374853] overflow-hidden flex flex-col items-center justify-center p-2 sm:p-4 shadow-inner">
               <div className="relative w-full max-w-[540px] aspect-[658/742] flex items-center justify-center bg-[#182329] rounded-lg border border-[#32434D] shadow-md overflow-hidden">
                 
                 {/* Official Tabanan Map Image */}
@@ -550,7 +550,7 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsZoomModalOpen(true)}
-                  className="absolute bottom-2.5 right-2.5 z-20 bg-[#1B292F]/90 hover:bg-[#8DC21F] text-slate-200 hover:text-[#1B292F] p-1.5 rounded-md border border-[#3E525E] shadow transition-colors flex items-center gap-1 text-[10px] font-semibold"
+                  className="absolute bottom-2.5 right-2.5 z-20 bg-[#1B292F]/90 hover:bg-[#8DC21F] text-slate-200 hover:text-[#1B292F] p-1.5 rounded-md border border-[#3E525E] shadow transition-colors flex items-center gap-1 text-[10px] font-semibold print:hidden"
                   title="Lihat Peta Resolusi Penuh"
                 >
                   <Maximize2 className="w-3.5 h-3.5" />
@@ -620,10 +620,10 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
             </div>
 
             {/* Right Section (col-span-5): Panel Papan Intelijen dengan Simbol Besar & Tajam */}
-            <div className="lg:col-span-5 flex flex-col justify-between gap-3 min-h-[520px]">
+            <div className="lg:col-span-5 print:col-span-5 flex flex-col justify-between gap-3 min-h-[520px] print:min-h-0">
               
               {/* Tab Switcher Tampilan Kolom Kanan */}
-              <div className="flex items-center justify-between pb-2 border-b border-[#374853] gap-2">
+              <div className="flex items-center justify-between pb-2 border-b border-[#374853] gap-2 print:hidden">
                 <div className="inline-flex p-0.5 bg-[#1A262D] rounded-lg border border-[#374853] text-[11px] font-bold">
                   <button
                     type="button"
@@ -768,7 +768,7 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
                                 ? `Fokus Peristiwa di Kec. ${activeKecamatan}`
                                 : `Simbol Intelijen Sektor ${activeSektor}`}
                             </span>
-                            <p className="text-[11px] text-slate-300 leading-snug line-clamp-2">
+                            <p className="text-[11px] text-slate-300 leading-snug line-clamp-2 print:line-clamp-none">
                               {activeKecamatanKegiatan.length > 0
                                 ? activeKecamatanKegiatan[0].uraian
                                 : `Kecamatan ${activeKecamatan} saat ini berstatus kondusif. Simbol ini mewakili pemetaan sektor ${activeSektor}.`}
@@ -777,7 +777,7 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setRightPanelMode('siadibibam')}
-                                className="text-[10px] font-bold text-[#8DC21F] hover:underline flex items-center gap-1"
+                                className="text-[10px] font-bold text-[#8DC21F] hover:underline flex items-center gap-1 print:hidden"
                               >
                                 <span>Lihat detail {activeKecamatanKegiatan.length} kegiatan SIADIBIBAM &rarr;</span>
                               </button>
@@ -813,7 +813,7 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
                       <button
                         type="button"
                         onClick={() => setRightPanelMode('asli')}
-                        className="px-3.5 py-1.5 bg-[#8DC21F] hover:bg-[#9dd824] text-[#1B292F] font-bold text-xs rounded-md shadow transition-colors"
+                        className="px-3.5 py-1.5 bg-[#8DC21F] hover:bg-[#9dd824] text-[#1B292F] font-bold text-xs rounded-md shadow transition-colors print:hidden"
                       >
                         Kembali ke Tampilan 3 Panel Gambar Asli
                       </button>
@@ -859,7 +859,7 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
                                 <span className="text-[10.5px] text-slate-400 font-mono block">
                                   Kec. {item.kecamatan} · Pukul {item.waktu} WITA
                                 </span>
-                                <p className="font-serif text-[11.5px] text-slate-200 leading-relaxed text-justify line-clamp-3 bg-[#1A262D] p-2 rounded border border-[#2B3A42] mt-1">
+                                <p className="font-serif text-[11.5px] text-slate-200 leading-relaxed text-justify line-clamp-3 print:line-clamp-none bg-[#1A262D] p-2 rounded border border-[#2B3A42] mt-1">
                                   {item.uraian}
                                 </p>
                               </div>
@@ -911,7 +911,7 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
       {mapMode === 'digital' && (
         <div className="space-y-3">
           {/* Layer switcher & status */}
-          <div className="bg-[#202D34] p-3 rounded-lg border border-[#374853] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="bg-[#202D34] p-3 rounded-lg border border-[#374853] flex flex-wrap items-center justify-between gap-2 text-xs print:hidden">
             <div className="flex items-center gap-2">
               <span className="font-semibold text-slate-300">Peta Digital:</span>
               <span className="bg-[#8DC21F]/20 text-[#8DC21F] font-mono px-2 py-0.5 rounded border border-[#8DC21F]/40 font-bold">

@@ -134,7 +134,7 @@ export const PenkumLuhkumView: React.FC<PenkumLuhkumViewProps> = ({
         {canEdit && (
           <button
             onClick={() => openAddModal()}
-            className="flex items-center gap-2 px-4 py-2 bg-[#8DC21F] hover:bg-[#9dd824] text-[#1B292F] font-bold text-xs rounded-md shadow-sm transition-colors whitespace-nowrap shrink-0"
+            className="flex items-center gap-2 px-4 py-2 bg-[#8DC21F] hover:bg-[#9dd824] text-[#1B292F] font-bold text-xs rounded-md shadow-sm transition-colors whitespace-nowrap shrink-0 print:hidden"
           >
             <Plus className="w-4 h-4" />
             <span>Tambah Data Penkum/Luhkum</span>
@@ -143,7 +143,7 @@ export const PenkumLuhkumView: React.FC<PenkumLuhkumViewProps> = ({
       </div>
 
       {/* Triwulan Segmented Selector (Flex Wrap Tanpa Scroll) */}
-      <div className="flex flex-wrap items-center gap-2 text-xs">
+      <div className="flex flex-wrap items-center gap-2 text-xs print:hidden">
         <button
           onClick={() => setSelectedTriwulan('SEMUA')}
           className={`px-3 py-1.5 rounded-md font-semibold transition-colors ${
@@ -170,7 +170,7 @@ export const PenkumLuhkumView: React.FC<PenkumLuhkumViewProps> = ({
       </div>
 
       {/* 4 Kolom Triwulan Standar Papan Peta */}
-      <div className={`grid grid-cols-1 ${selectedTriwulan === 'SEMUA' ? 'md:grid-cols-2 lg:grid-cols-4' : 'grid-cols-1'} gap-4`}>
+      <div className={`grid grid-cols-1 ${selectedTriwulan === 'SEMUA' ? 'md:grid-cols-2 lg:grid-cols-4 print:grid-cols-2' : 'grid-cols-1'} gap-4`}>
         {[1, 2, 3, 4]
           .filter((tw) => selectedTriwulan === 'SEMUA' || selectedTriwulan === tw)
           .map((tw) => {
@@ -201,7 +201,7 @@ export const PenkumLuhkumView: React.FC<PenkumLuhkumViewProps> = ({
                 </div>
 
                 {/* Column Content List */}
-                <div className="p-3 space-y-3 flex-1 overflow-y-auto max-h-[500px]">
+                <div className="p-3 space-y-3 flex-1 overflow-y-auto max-h-[500px] print-expand-scroll">
                   {items.length === 0 ? (
                     <div className="py-8 text-center text-slate-400 text-xs italic">
                       Belum ada data pada Triwulan {tw}
@@ -210,22 +210,22 @@ export const PenkumLuhkumView: React.FC<PenkumLuhkumViewProps> = ({
                     items.map((item) => (
                       <div
                         key={item.id}
-                        className="bg-[#2B3A42] p-3 rounded-md border border-[#3E525E] space-y-2 text-xs relative group"
+                        className="bg-[#2B3A42] p-3 rounded-md border border-[#3E525E] space-y-2 text-xs relative group print-avoid-break"
                       >
                         {/* Jenis Badge */}
                         <div className="flex items-center justify-between">
                           <span
                             className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase font-mono ${
                               item.jenis === 'Penkum'
-                                ? 'bg-sky-950 text-sky-300 border border-sky-500/40'
-                                : 'bg-emerald-950 text-emerald-300 border border-emerald-500/40'
+                                ? 'bg-sky-950 text-sky-300 border border-sky-500/40 print:bg-sky-100 print:text-sky-900'
+                                : 'bg-emerald-950 text-emerald-300 border border-emerald-500/40 print:bg-emerald-100 print:text-emerald-900'
                             }`}
                           >
                             {item.jenis === 'Penkum' ? 'Penerangan Hukum' : 'Penyuluhan Hukum'}
                           </span>
 
                           {canEdit && (
-                            <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100">
+                            <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100 print:hidden">
                               <button
                                 onClick={() => openEditModal(item)}
                                 className="p-1 hover:text-[#8DC21F] text-slate-400"
@@ -263,7 +263,7 @@ export const PenkumLuhkumView: React.FC<PenkumLuhkumViewProps> = ({
                           </div>
                           <div className="flex items-center gap-1.5">
                             <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            <span className="truncate">{item.tempat} (Kec. {item.kecamatan})</span>
+                            <span className="truncate print:whitespace-normal print:overflow-visible">{item.tempat} (Kec. {item.kecamatan})</span>
                           </div>
                           <div className="flex items-center gap-1.5 font-bold text-[#8DC21F]">
                             <Users className="w-3.5 h-3.5 shrink-0" />
@@ -305,7 +305,7 @@ export const PenkumLuhkumView: React.FC<PenkumLuhkumViewProps> = ({
 
                 {/* Column Action Footer */}
                 {canEdit && (
-                  <div className="p-2.5 bg-[#1A262D] border-t border-[#374853]">
+                  <div className="p-2.5 bg-[#1A262D] border-t border-[#374853] print:hidden">
                     <button
                       onClick={() => openAddModal(tw)}
                       className="w-full py-1.5 text-xs text-center text-[#8DC21F] hover:bg-[#202D34] rounded transition-colors font-semibold"
@@ -472,7 +472,7 @@ export const PenkumLuhkumView: React.FC<PenkumLuhkumViewProps> = ({
                 <div className="flex gap-2">
                   <input
                     type="text"
-                    placeholder="URL foto (atau simpan dari Supabase Storage)..."
+                    placeholder="URL foto dokumentasi (https://...)..."
                     value={fotoUrlInput}
                     onChange={(e) => setFotoUrlInput(e.target.value)}
                     className="flex-1 bg-[#2B3A42] border border-[#3E525E] p-2 rounded text-slate-100 text-xs"

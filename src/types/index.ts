@@ -88,6 +88,10 @@ export interface PerkaraStatTahun {
     tahap2: number;
     tut: number;
   };
+  isLocked?: boolean;
+  sumber?: string;
+  totalCases?: number;
+  lastSyncedAt?: string;
 }
 
 export interface PenkumPerKecamatan {
