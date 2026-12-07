@@ -75,11 +75,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
         
         {/* Header Badge & Brand */}
         <div className="bg-[#1A262D] px-6 py-8 text-center border-b border-[#2B3A42] flex flex-col items-center">
-          <div className="w-16 h-16 rounded-full border-2 border-[#8DC21F] overflow-hidden bg-[#2B3A42] mb-3 shadow-lg flex items-center justify-center">
+          <div className="w-16 h-16 rounded-full border-2 border-[#8DC21F] overflow-hidden bg-white p-1.5 mb-3 shadow-lg flex items-center justify-center">
             <img
-              src="/src/assets/images/kejaksaan_emblem_1793884752383.jpg"
+              src="/assets/aistudio/Kejaksaan_Agung_Republik_Indonesia_new_logo_0f5a8219.png"
               alt="Logo Kejaksaan RI"
-              className="w-full h-full object-cover"
+              className="w-full h-full object-contain"
               referrerPolicy="no-referrer"
             />
           </div>

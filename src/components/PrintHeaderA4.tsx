@@ -7,7 +7,8 @@
  */
 
 import React from 'react';
-import kejaksaanEmblem from '../assets/images/kejaksaan_emblem_1793884752383.jpg';
+
+const KEJAKSAAN_LOGO_URL = '/assets/aistudio/Kejaksaan_Agung_Republik_Indonesia_new_logo_0f5a8219.png';
 
 interface PrintHeaderA4Props {
   judulDokumen: string;
@@ -33,11 +34,11 @@ export const PrintHeaderA4: React.FC<PrintHeaderA4Props> = ({
       {/* Header Slide Bar Resmi Kejaksaan */}
       <div className="flex items-center justify-between gap-4 border-b-2 border-[#8DC21F] pb-2 mb-2">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-full border border-[#8DC21F] overflow-hidden bg-white shrink-0 flex items-center justify-center">
+          <div className="w-11 h-11 rounded-full border border-[#8DC21F] overflow-hidden bg-white p-1 shrink-0 flex items-center justify-center">
             <img
-              src={kejaksaanEmblem}
+              src={KEJAKSAAN_LOGO_URL}
               alt="Logo Kejaksaan RI"
-              className="w-full h-full object-cover"
+              className="w-full h-full object-contain"
             />
           </div>
           <div className="leading-tight">

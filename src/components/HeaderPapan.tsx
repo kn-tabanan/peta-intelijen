@@ -9,7 +9,8 @@
 import React, { useState } from 'react';
 import { Menu, X, LogOut, CheckCircle2 } from 'lucide-react';
 import { UserProfile, UserRole } from '../types';
-import kejaksaanEmblem from '../assets/images/kejaksaan_emblem_1793884752383.jpg';
+
+const KEJAKSAAN_LOGO_URL = '/assets/aistudio/Kejaksaan_Agung_Republik_Indonesia_new_logo_0f5a8219.png';
 
 interface HeaderPapanProps {
   currentUser: UserProfile;
@@ -56,11 +57,11 @@ export const HeaderPapan: React.FC<HeaderPapanProps> = ({
         
         {/* Zone 1: Brand Zone */}
         <div className="flex items-center gap-3 shrink-0">
-          <div className="w-10 h-10 rounded-full border border-[#8DC21F]/60 overflow-hidden bg-[#2B3A42] flex items-center justify-center shrink-0 shadow-sm">
+          <div className="w-10 h-10 rounded-full border border-[#8DC21F]/60 overflow-hidden bg-white p-1 flex items-center justify-center shrink-0 shadow-sm">
             <img
-              src={kejaksaanEmblem}
+              src={KEJAKSAAN_LOGO_URL}
               alt="Logo Kejaksaan RI"
-              className="w-full h-full object-cover"
+              className="w-full h-full object-contain"
               referrerPolicy="no-referrer"
               onError={(e) => {
                 (e.currentTarget as HTMLElement).style.display = 'none';

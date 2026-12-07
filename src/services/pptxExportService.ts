@@ -22,7 +22,8 @@ import {
   BidangIntelijen
 } from '../config/symbols.config';
 import { formatTanggalIndonesia } from '../utils/formatters';
-import kejaksaanEmblem from '../assets/images/kejaksaan_emblem_1793884752383.jpg';
+
+const KEJAKSAAN_LOGO_URL = '/assets/aistudio/Kejaksaan_Agung_Republik_Indonesia_new_logo_0f5a8219.png';
 
 const KECAMATAN_MAP_HOTSPOTS: Record<KecamatanTabanan, { x: number; y: number }> = {
   Pupuan: { x: 33, y: 25 },
@@ -85,7 +86,7 @@ export async function exportToPptx(params: {
 
   const [mapImageData, emblemImageData, symbolEntries] = await Promise.all([
     fetchAssetAsDataUrl('/peta_tabanan_resmi.png'),
-    fetchAssetAsDataUrl(kejaksaanEmblem),
+    fetchAssetAsDataUrl(KEJAKSAAN_LOGO_URL),
     Promise.all(
       uniqueSymbolFiles.map(async (fileName) => {
         const data = await fetchAssetAsDataUrl(`/symbols/${fileName}`);
