@@ -66,8 +66,8 @@ export const SimbolSektor: React.FC<SimbolSektorProps> = ({
       label: 'text-xs font-bold'
     },
     lg: {
-      box: 'w-60 h-36 sm:w-68 sm:h-40',
-      img: 'p-2',
+      box: 'w-60 h-36 sm:w-68 sm:h-40 print:w-28 print:h-18',
+      img: 'p-2 print:p-1',
       icon: 'w-12 h-12',
       label: 'text-sm font-extrabold'
     },

@@ -58,9 +58,9 @@ export const GrafikPenkum: React.FC<GrafikPenkumProps> = ({ penkumList }) => {
   const persenLuhkum = Math.round((totalRealisasiLuhkum / totalTargetLuhkum) * 100);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 print:space-y-2.5">
       {/* Header Banner D.IN.9 */}
-      <div className="bg-[#202D34] p-4 rounded-lg border border-[#374853] flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm">
+      <div className="bg-[#202D34] p-4 print:p-2 rounded-lg border border-[#374853] flex flex-col md:flex-row md:items-center justify-between gap-4 print:gap-2 shadow-sm">
         <div>
           <div className="flex items-center gap-2">
             <span className="bg-[#8DC21F] text-[#1B292F] text-xs font-mono font-extrabold px-2 py-0.5 rounded">
@@ -84,14 +84,14 @@ export const GrafikPenkum: React.FC<GrafikPenkumProps> = ({ penkumList }) => {
       </div>
 
       {/* KPI Cards Ringkasan */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4 gap-4 print-avoid-break">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4 gap-4 print:gap-2 print-avoid-break">
         {/* Card 1: Target Tahunan */}
-        <div className="bg-[#202D34] p-4 rounded-lg border border-[#374853] space-y-1">
+        <div className="bg-[#202D34] p-4 print:p-2 rounded-lg border border-[#374853] space-y-1">
           <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
             <span>Target Tahunan</span>
             <Target className="w-4 h-4 text-sky-400" />
           </div>
-          <div className="text-2xl font-mono font-bold text-white">
+          <div className="text-2xl print:text-lg font-mono font-bold text-white">
             8 <span className="text-xs font-sans text-slate-400 font-normal">Kegiatan</span>
           </div>
           <p className="text-[11px] text-slate-400">
@@ -100,12 +100,12 @@ export const GrafikPenkum: React.FC<GrafikPenkumProps> = ({ penkumList }) => {
         </div>
 
         {/* Card 2: Realisasi Penkum */}
-        <div className="bg-[#202D34] p-4 rounded-lg border border-[#374853] space-y-1">
+        <div className="bg-[#202D34] p-4 print:p-2 rounded-lg border border-[#374853] space-y-1">
           <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
             <span>Realisasi Penkum</span>
             <Award className="w-4 h-4 text-[#8DC21F]" />
           </div>
-          <div className="text-2xl font-mono font-bold text-[#8DC21F]">
+          <div className="text-2xl print:text-lg font-mono font-bold text-[#8DC21F]">
             {totalRealisasiPenkum} <span className="text-xs font-sans text-slate-400 font-normal">Kegiatan</span>
           </div>
           <p className="text-[11px] text-slate-400">
@@ -114,12 +114,12 @@ export const GrafikPenkum: React.FC<GrafikPenkumProps> = ({ penkumList }) => {
         </div>
 
         {/* Card 3: Realisasi Luhkum */}
-        <div className="bg-[#202D34] p-4 rounded-lg border border-[#374853] space-y-1">
+        <div className="bg-[#202D34] p-4 print:p-2 rounded-lg border border-[#374853] space-y-1">
           <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
             <span>Realisasi Luhkum</span>
             <TrendingUp className="w-4 h-4 text-amber-400" />
           </div>
-          <div className="text-2xl font-mono font-bold text-amber-400">
+          <div className="text-2xl print:text-lg font-mono font-bold text-amber-400">
             {totalRealisasiLuhkum} <span className="text-xs font-sans text-slate-400 font-normal">Kegiatan</span>
           </div>
           <p className="text-[11px] text-slate-400">
@@ -128,7 +128,7 @@ export const GrafikPenkum: React.FC<GrafikPenkumProps> = ({ penkumList }) => {
         </div>
 
         {/* Card 4: Total Masyarakat Terjangkau */}
-        <div className="bg-[#202D34] p-4 rounded-lg border border-[#374853] space-y-1">
+        <div className="bg-[#202D34] p-4 print:p-2 rounded-lg border border-[#374853] space-y-1">
           <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
             <span>Total Peserta Terbina</span>
             <CheckCircle2 className="w-4 h-4 text-teal-400" />
@@ -143,15 +143,15 @@ export const GrafikPenkum: React.FC<GrafikPenkumProps> = ({ penkumList }) => {
       </div>
 
       {/* Main Bar Chart */}
-      <div className="bg-[#202D34] p-5 rounded-lg border border-[#374853] shadow-md space-y-4 print-avoid-break">
-        <div className="flex items-center justify-between pb-3 border-b border-[#2B3A42]">
+      <div className="bg-[#202D34] p-5 print:p-2.5 rounded-lg border border-[#374853] shadow-md space-y-4 print:space-y-1.5 print-avoid-break">
+        <div className="flex items-center justify-between pb-3 print:pb-1.5 border-b border-[#2B3A42]">
           <h3 className="text-sm font-bold text-white uppercase tracking-wider">
             Grafik Batang Perbandingan per Triwulan (Target vs Penkum vs Luhkum)
           </h3>
           <span className="text-xs font-mono text-slate-400">Tahun Anggaran 2025</span>
         </div>
 
-        <div className="h-80 w-full">
+        <div className="h-80 print:h-48 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
               data={chartData}
@@ -190,7 +190,7 @@ export const GrafikPenkum: React.FC<GrafikPenkumProps> = ({ penkumList }) => {
           </ResponsiveContainer>
         </div>
 
-        <div className="text-[11px] text-slate-400 bg-[#1A262D] p-3 rounded border border-[#2B3A42] flex items-center justify-between">
+        <div className="text-[11px] text-slate-400 bg-[#1A262D] p-3 print:p-1.5 rounded border border-[#2B3A42] flex items-center justify-between print:hidden">
           <span>* Target standar operasional Kejaksaan Negeri: minimal 1 kegiatan Penerangan Hukum dan 1 kegiatan Penyuluhan Hukum per Triwulan.</span>
           <span className="font-mono text-[#8DC21F]">D.IN.9 Terverifikasi</span>
         </div>

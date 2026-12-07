@@ -230,13 +230,13 @@ export const GrafikPerkara: React.FC<GrafikPerkaraProps> = ({
     : kecamatanData;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 print:space-y-2">
       
       {/* 1. Header Banner D.IN.11 & Status Rolling 5 Tahun + Neon DB */}
-      <div className="bg-[#202D34] p-4 sm:p-5 rounded-lg border border-[#374853] shadow-sm space-y-4">
+      <div className="bg-[#202D34] p-4 sm:p-5 print:p-2 rounded-lg border border-[#374853] shadow-sm space-y-4 print:space-y-1.5">
         
         {/* Title Bar */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-[#2B3A42]">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 print:gap-2 pb-3 print:pb-1.5 border-b border-[#2B3A42]">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="bg-[#8DC21F] text-[#1B292F] text-xs font-mono font-extrabold px-2 py-0.5 rounded">
@@ -434,19 +434,19 @@ export const GrafikPerkara: React.FC<GrafikPerkaraProps> = ({
       </div>
 
       {/* 3. EMPAT GRAFIK BATANG D.IN.11 & HORIZONTAL PER KECAMATAN */}
-      <div className="space-y-6">
-        <div className="grid grid-cols-1 lg:grid-cols-2 print:grid-cols-2 gap-5 print-avoid-break">
+      <div className="space-y-6 print:space-y-2.5">
+        <div className="grid grid-cols-1 lg:grid-cols-2 print:grid-cols-2 gap-5 print:gap-2.5 print-avoid-break">
           
           {/* 1. Grafik Korupsi */}
-          <div className="bg-[#202D34] p-4 rounded-lg border border-[#374853] shadow-md space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-[#2B3A42]">
+          <div className="bg-[#202D34] p-4 print:p-2 rounded-lg border border-[#374853] shadow-md space-y-3 print:space-y-1">
+            <div className="flex items-center justify-between pb-2 print:pb-1 border-b border-[#2B3A42]">
               <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
                 1. Tindak Pidana Korupsi (Tipikor)
               </h3>
               <span className="text-[10px] text-slate-400 font-mono">Lid · Dik Kejaksaan · Dik Polri · Tut</span>
             </div>
-            <div className="h-64 w-full">
+            <div className="h-64 print:h-40 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartKorupsi} margin={{ top: 15, right: 15, left: -10, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#374853" opacity={0.5} />
@@ -464,8 +464,8 @@ export const GrafikPerkara: React.FC<GrafikPerkaraProps> = ({
           </div>
 
           {/* 2. Grafik Narkotika */}
-          <div className="bg-[#202D34] p-4 rounded-lg border border-[#374853] shadow-md space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-[#2B3A42]">
+          <div className="bg-[#202D34] p-4 print:p-2 rounded-lg border border-[#374853] shadow-md space-y-3 print:space-y-1">
+            <div className="flex items-center justify-between pb-2 print:pb-1 border-b border-[#2B3A42]">
               <div className="flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
                 <h3 className="text-xs font-bold text-white uppercase tracking-wider">
@@ -477,7 +477,7 @@ export const GrafikPerkara: React.FC<GrafikPerkaraProps> = ({
               </div>
               <span className="text-[10px] text-slate-400 font-mono">SPDP · Tahap I · Tahap II · Tut</span>
             </div>
-            <div className="h-64 w-full">
+            <div className="h-64 print:h-40 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartNarkotika} margin={{ top: 15, right: 15, left: -10, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#374853" opacity={0.5} />
@@ -495,15 +495,15 @@ export const GrafikPerkara: React.FC<GrafikPerkaraProps> = ({
           </div>
 
           {/* 3. Grafik Terorisme */}
-          <div className="bg-[#202D34] p-4 rounded-lg border border-[#374853] shadow-md space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-[#2B3A42]">
+          <div className="bg-[#202D34] p-4 print:p-2 rounded-lg border border-[#374853] shadow-md space-y-3 print:space-y-1">
+            <div className="flex items-center justify-between pb-2 print:pb-1 border-b border-[#2B3A42]">
               <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-purple-500"></span>
                 3. Tindak Pidana Terorisme
               </h3>
               <span className="text-[10px] text-slate-400 font-mono">Wilayah Kondusif (Nihil)</span>
             </div>
-            <div className="h-64 w-full">
+            <div className="h-64 print:h-40 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartTerorisme} margin={{ top: 15, right: 15, left: -10, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#374853" opacity={0.5} />
@@ -521,15 +521,15 @@ export const GrafikPerkara: React.FC<GrafikPerkaraProps> = ({
           </div>
 
           {/* 4. Grafik Perkara Menarik Perhatian Masyarakat */}
-          <div className="bg-[#202D34] p-4 rounded-lg border border-[#374853] shadow-md space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-[#2B3A42]">
+          <div className="bg-[#202D34] p-4 print:p-2 rounded-lg border border-[#374853] shadow-md space-y-3 print:space-y-1">
+            <div className="flex items-center justify-between pb-2 print:pb-1 border-b border-[#2B3A42]">
               <h3 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
                 4. Perkara Menarik Perhatian Masyarakat
               </h3>
               <span className="text-[10px] text-slate-400 font-mono">SPDP · Tahap I · Tahap II · Tut</span>
             </div>
-            <div className="h-64 w-full">
+            <div className="h-64 print:h-40 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartPerhatian} margin={{ top: 15, right: 15, left: -10, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#374853" opacity={0.5} />
@@ -548,8 +548,8 @@ export const GrafikPerkara: React.FC<GrafikPerkaraProps> = ({
 
         </div>
 
-        {/* 5. Grafik Batang Horizontal Penkum/Luhkum per Kecamatan */}
-        <div className="bg-[#202D34] p-5 rounded-lg border border-[#374853] shadow-md space-y-4 print-avoid-break">
+        {/* 5. Grafik Batang Horizontal Penkum/Luhkum per Kecamatan (Slide 2 terpisah saat cetak A4) */}
+        <div className="bg-[#202D34] p-5 print:p-2.5 rounded-lg border border-[#374853] shadow-md space-y-4 print:space-y-1.5 print-page-break print-avoid-break">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#2B3A42]">
             <div>
               <div className="flex items-center gap-2">
@@ -593,7 +593,7 @@ export const GrafikPerkara: React.FC<GrafikPerkaraProps> = ({
             </div>
           </div>
 
-          <div className="bg-[#1A262D] p-3 rounded-lg border border-[#32434D] flex items-start gap-2.5 text-[11px] text-slate-300">
+          <div className="bg-[#1A262D] p-3 print:p-1.5 rounded-lg border border-[#32434D] flex items-start gap-2.5 text-[11px] text-slate-300 print:hidden">
             <Info className="w-4 h-4 text-[#8DC21F] shrink-0 mt-0.5" />
             <div className="space-y-0.5 leading-relaxed">
               <p>
@@ -605,7 +605,7 @@ export const GrafikPerkara: React.FC<GrafikPerkaraProps> = ({
             </div>
           </div>
 
-          <div className="h-80 w-full">
+          <div className="h-80 print:h-52 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 layout="vertical"

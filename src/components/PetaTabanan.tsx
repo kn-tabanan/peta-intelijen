@@ -26,6 +26,7 @@ import { formatTanggalIndonesia, getTriwulan } from '../utils/formatters';
 import { Filter, Layers, Navigation, RotateCcw, MapPin, Eye, Shield, CheckCircle2, Maximize2, X } from 'lucide-react';
 import SimbolSektor from './SimbolSektor';
 import TabananPrintVectorMap from './TabananPrintVectorMap';
+import TabananSingleSlidePrint from './TabananSingleSlidePrint';
 
 interface PetaTabananProps {
   kegiatanList: KegiatanPeta[];
@@ -427,10 +428,13 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
 
       {/* 2. MODE 1: PAPAN PETA RESMI SESUAI GAMBAR ASLI D.IN.2 */}
       {mapMode === 'gambar' && (
-        <div className="bg-[#2B3A42] border-2 border-[#374853] rounded-xl overflow-hidden shadow-2xl p-4 sm:p-6 space-y-4">
+        <>
+        <div className={`bg-[#2B3A42] border-2 border-[#374853] rounded-xl overflow-hidden shadow-2xl p-4 sm:p-6 print:p-2.5 space-y-4 print:space-y-2 ${
+          rightPanelMode === 'siadibibam' && activeKecamatanKegiatan.length > 0 ? 'print:hidden' : ''
+        }`}>
           
           {/* Top Info Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#374853] pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#374853] pb-3 print:pb-1.5">
             <div className="flex items-center gap-2">
               <span className="bg-[#8DC21F] text-[#1B292F] text-xs font-mono font-extrabold px-2 py-0.5 rounded">
                 SLIDE D.IN.2
@@ -544,7 +548,7 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
                   alt="Peta Wilayah Kabupaten Tabanan"
                   loading="eager"
                   decoding="sync"
-                  className="w-full h-full print:h-auto block object-contain select-none"
+                  className="w-full h-full print:h-auto print:max-h-[125mm] block object-contain select-none"
                   onError={(e) => {
                     // Fallback to asset path if needed
                     e.currentTarget.src = '/assets/aistudio/image_237736ac.png';
@@ -664,13 +668,13 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
 
               {/* TAMPILAN A: 3 PANEL GAMBAR BESAR SESUAI FOTO PAPAN ASLI SLIDE D.IN.2 */}
               {rightPanelMode === 'asli' && (
-                <div className="flex flex-col justify-between gap-3 h-full">
+                <div className="flex flex-col justify-between gap-3 print:gap-2 h-full">
                   {/* Panel 1: Pengawasan Wilayah Teritorial (Peta NKRI) */}
                   <div
                     ref={(el) => { cardRefs.current[0] = el; }}
-                    className="bg-[#202D34] rounded-lg border-2 border-[#8DC21F] p-3 shadow-md transition-all hover:bg-[#25363F] group flex flex-col justify-between"
+                    className="bg-[#202D34] rounded-lg border-2 border-[#8DC21F] p-3 print:p-2 shadow-md transition-all hover:bg-[#25363F] group flex flex-col justify-between"
                   >
-                    <div className="flex items-center justify-between pb-1.5 mb-2 border-b border-[#374853]">
+                    <div className="flex items-center justify-between pb-1.5 mb-2 print:pb-1 print:mb-1 border-b border-[#374853]">
                       <div className="flex items-center gap-2">
                         <span className="w-2 h-2 rounded-full bg-[#8DC21F]"></span>
                         <h4 className="text-xs font-extrabold text-white uppercase tracking-wider font-mono">
@@ -705,9 +709,9 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
                   {/* Panel 2: Pengamanan Sumber Daya Organisasi (Satya Adhi Wicaksana) */}
                   <div
                     ref={(el) => { cardRefs.current[1] = el; }}
-                    className="bg-[#202D34] rounded-lg border-2 border-[#8DC21F] p-3 shadow-md transition-all hover:bg-[#25363F] group flex flex-col justify-between"
+                    className="bg-[#202D34] rounded-lg border-2 border-[#8DC21F] p-3 print:p-2 shadow-md transition-all hover:bg-[#25363F] group flex flex-col justify-between"
                   >
-                    <div className="flex items-center justify-between pb-1.5 mb-2 border-b border-[#374853]">
+                    <div className="flex items-center justify-between pb-1.5 mb-2 print:pb-1 print:mb-1 border-b border-[#374853]">
                       <div className="flex items-center gap-2">
                         <span className="w-2 h-2 rounded-full bg-[#8DC21F]"></span>
                         <h4 className="text-xs font-extrabold text-white uppercase tracking-wider font-mono">
@@ -747,9 +751,9 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
                     return (
                       <div
                         ref={(el) => { cardRefs.current[2] = el; }}
-                        className="bg-[#202D34] rounded-lg border-2 border-[#8DC21F] p-3 shadow-md transition-all hover:bg-[#25363F] group flex flex-col justify-between"
+                        className="bg-[#202D34] rounded-lg border-2 border-[#8DC21F] p-3 print:p-2 shadow-md transition-all hover:bg-[#25363F] group flex flex-col justify-between"
                       >
-                        <div className="flex items-center justify-between pb-1.5 mb-2 border-b border-[#374853]">
+                        <div className="flex items-center justify-between pb-1.5 mb-2 print:pb-1 print:mb-1 border-b border-[#374853]">
                           <div className="flex items-center gap-2">
                             <span className="w-2 h-2 rounded-full bg-[#8DC21F]"></span>
                             <h4 className="text-xs font-extrabold text-white uppercase tracking-wider font-mono">
@@ -899,7 +903,7 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
           </div>
 
           {/* Bottom Summary Bar */}
-          <div className="bg-[#1A262D] p-3 rounded-lg border border-[#374853] flex flex-wrap items-center justify-between gap-3 text-xs text-slate-300">
+          <div className="bg-[#1A262D] p-3 rounded-lg border border-[#374853] flex flex-wrap items-center justify-between gap-3 text-xs text-slate-300 print:hidden">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#8DC21F]" />
               <span>Format tampilan peta meniru persis papan peta intelijen resmi Kejaksaan Negeri Tabanan (Slide D.IN.2).</span>
@@ -910,6 +914,24 @@ export const PetaTabanan: React.FC<PetaTabananProps> = ({
           </div>
 
         </div>
+
+        {/* Mode Cetak SIADIBIBAM: 1 Halaman per Kegiatan dengan Gambar Peta Berulang */}
+        {rightPanelMode === 'siadibibam' && activeKecamatanKegiatan.length > 0 && (
+          <div className="hidden print:block space-y-0">
+            {activeKecamatanKegiatan.map((kegiatan, idx) => (
+              <TabananSingleSlidePrint
+                key={kegiatan.id}
+                kegiatan={kegiatan}
+                index={idx}
+                total={activeKecamatanKegiatan.length}
+                includeHeader={idx > 0}
+                pageBreakBefore={idx > 0}
+                orientation="landscape"
+              />
+            ))}
+          </div>
+        )}
+        </>
       )}
 
       {/* 3. MODE 2: PETA DIGITAL GEOSPASIAL DENGAN GEOJSON TABANAN RESMI */}

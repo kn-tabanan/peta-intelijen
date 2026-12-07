@@ -74,11 +74,27 @@ export async function exportToPptx(params: {
   const TEXT_WHITE = 'FFFFFF';
   const TEXT_DARK = '1A202C';
 
-  // Preload gambar peta resmi & emblem Kejaksaan agar tertanam permanen di PPTX
-  const [mapImageData, emblemImageData] = await Promise.all([
+  // Preload gambar peta resmi, emblem Kejaksaan, dan seluruh simbol sektor unik
+  const uniqueSymbolFiles = Array.from(
+    new Set(
+      kegiatanList
+        .map((k) => SEKTOREN_CONFIG[k.keterangan_sektor]?.fileName)
+        .filter((f): f is string => Boolean(f))
+    )
+  );
+
+  const [mapImageData, emblemImageData, symbolEntries] = await Promise.all([
     fetchAssetAsDataUrl('/peta_tabanan_resmi.png'),
-    fetchAssetAsDataUrl(kejaksaanEmblem)
+    fetchAssetAsDataUrl(kejaksaanEmblem),
+    Promise.all(
+      uniqueSymbolFiles.map(async (fileName) => {
+        const data = await fetchAssetAsDataUrl(`/symbols/${fileName}`);
+        return [fileName, data] as const;
+      })
+    )
   ]);
+
+  const symbolImageMap = new Map<string, string | null>(symbolEntries);
 
   // Helper membuat slide dengan kop resmi Kejaksaan
   const createBaseSlide = (slideTitle: string, kodeSlide: string) => {
@@ -325,7 +341,7 @@ export async function exportToPptx(params: {
   });
 
   // ===========================================================================
-  // SLIDE 7: PETA & SEBARAN WILAYAH (D.IN.2 DENGAN GAMBAR PETA TABANAN RESMI)
+  // SLIDE 7: PETA & SEBARAN WILAYAH (D.IN.2 OVERVIEW + SLIDE BERULANG PER KEGIATAN)
   // ===========================================================================
   const slidePeta = createBaseSlide('PETA SEBARAN POTENSI WILAYAH KABUPATEN TABANAN', 'D.IN.2');
 
@@ -333,7 +349,7 @@ export async function exportToPptx(params: {
     const mapX = 0.5;
     const mapY = 1.75;
     const mapW = 4.45;
-    const mapH = 5.02; // Rasio 658/742
+    const mapH = 5.02;
 
     slidePeta.addShape(pptx.ShapeType.rect, {
       x: mapX - 0.05,
@@ -352,7 +368,6 @@ export async function exportToPptx(params: {
       h: mapH
     });
 
-    // Titik marker 10 kecamatan di atas peta
     Object.entries(KECAMATAN_MAP_HOTSPOTS).forEach(([kecName, spot]) => {
       const count = kegiatanList.filter((k) => k.kecamatan === kecName).length;
       const dotSize = 0.24;
@@ -383,7 +398,6 @@ export async function exportToPptx(params: {
     });
   }
 
-  // Tabel sebaran 10 kecamatan di sisi kanan peta
   const sebaranHeader = [
     { text: 'KECAMATAN', options: { bold: true, fill: { color: ACCENT_GREEN }, color: '1B292F' } },
     { text: 'JML', options: { bold: true, fill: { color: ACCENT_GREEN }, color: '1B292F', align: 'center' } },
@@ -412,6 +426,153 @@ export async function exportToPptx(params: {
     colW: mapImageData ? [2.3, 0.9, 4.38] : [4.0, 2.5, 5.83],
     border: { pt: 1, color: '8DC21F' },
     fontSize: 9.5
+  });
+
+  // Slide Peta Berulang untuk masing-masing kegiatan (1 Slide = 1 Kegiatan + Peta Fokus)
+  kegiatanList.forEach((kegiatan, idx) => {
+    const sCfg = SEKTOREN_CONFIG[kegiatan.keterangan_sektor];
+    const spot = KECAMATAN_MAP_HOTSPOTS[kegiatan.kecamatan] || KECAMATAN_MAP_HOTSPOTS['Tabanan'];
+    const slideItem = createBaseSlide(
+      `PETA PERISTIWA INTELIJEN — KEC. ${kegiatan.kecamatan.toUpperCase()} (${idx + 1}/${kegiatanList.length})`,
+      `D.IN.2 (${idx + 1})`
+    );
+
+    if (mapImageData) {
+      const mapX = 0.5;
+      const mapY = 1.75;
+      const mapW = 4.45;
+      const mapH = 5.02;
+
+      slideItem.addShape(pptx.ShapeType.rect, {
+        x: mapX - 0.05,
+        y: mapY - 0.05,
+        w: mapW + 0.1,
+        h: mapH + 0.1,
+        fill: { color: '182329' },
+        line: { color: ACCENT_GREEN, width: 1.5 }
+      });
+
+      slideItem.addImage({
+        data: mapImageData,
+        x: mapX,
+        y: mapY,
+        w: mapW,
+        h: mapH
+      });
+
+      const dotSize = 0.28;
+      const dotX = mapX + (spot.x / 100) * mapW - dotSize / 2;
+      const dotY = mapY + (spot.y / 100) * mapH - dotSize / 2;
+
+      // Garis penunjuk dari titik kecamatan ke kartu kanan
+      const lineStartX = dotX + dotSize / 2;
+      const lineStartY = dotY + dotSize / 2;
+      const lineEndX = 5.25;
+      const lineEndY = 2.65;
+      slideItem.addShape(pptx.ShapeType.line, {
+        x: Math.min(lineStartX, lineEndX),
+        y: Math.min(lineStartY, lineEndY),
+        w: Math.abs(lineEndX - lineStartX),
+        h: Math.abs(lineEndY - lineStartY),
+        line: { color: ACCENT_GREEN, width: 2 },
+        flipV: lineStartY > lineEndY
+      });
+
+      slideItem.addShape(pptx.ShapeType.ellipse, {
+        x: dotX,
+        y: dotY,
+        w: dotSize,
+        h: dotSize,
+        fill: { color: ACCENT_GREEN },
+        line: { color: 'FFFFFF', width: 1.5 }
+      });
+    }
+
+    // Kartu kanan detail 1 kegiatan
+    const cardX = 5.25;
+    const cardY = 1.75;
+    const cardW = 7.58;
+    const cardH = 5.02;
+
+    slideItem.addShape(pptx.ShapeType.rect, {
+      x: cardX,
+      y: cardY,
+      w: cardW,
+      h: cardH,
+      fill: { color: '202D34' },
+      line: { color: ACCENT_GREEN, width: 2 }
+    });
+
+    const symData = sCfg ? symbolImageMap.get(sCfg.fileName) : null;
+    if (symData) {
+      slideItem.addShape(pptx.ShapeType.rect, {
+        x: cardX + 0.2,
+        y: cardY + 0.2,
+        w: 1.55,
+        h: 1.1,
+        fill: { color: '182329' },
+        line: { color: ACCENT_GREEN, width: 1 }
+      });
+      slideItem.addImage({
+        data: symData,
+        x: cardX + 0.25,
+        y: cardY + 0.25,
+        w: 1.45,
+        h: 1.0
+      });
+    }
+
+    const metaX = symData ? cardX + 1.9 : cardX + 0.25;
+    const metaW = symData ? cardW - 2.1 : cardW - 0.5;
+
+    slideItem.addText(`${kegiatan.keterangan_sektor.toUpperCase()} (${sCfg?.kodeHuruf || 'INT'})`, {
+      x: metaX,
+      y: cardY + 0.2,
+      w: metaW,
+      h: 0.32,
+      fontFace: 'Arial',
+      fontSize: 12,
+      color: ACCENT_GREEN,
+      bold: true
+    });
+
+    slideItem.addText(
+      `Bidang: ${kegiatan.bidang}\nWilayah: Kec. ${kegiatan.kecamatan} · ${kegiatan.tempat}\nWaktu: ${formatTanggalIndonesia(kegiatan.tanggal)} · ${kegiatan.waktu}`,
+      {
+        x: metaX,
+        y: cardY + 0.52,
+        w: metaW,
+        h: 0.8,
+        fontFace: 'Arial',
+        fontSize: 9.5,
+        color: TEXT_WHITE
+      }
+    );
+
+    const narasi = [
+      kegiatan.uraian,
+      ...(kegiatan.poin_tambahan || []).map((pt, pIdx) => `${pIdx + 1}. ${pt}`)
+    ].join('\n');
+
+    slideItem.addShape(pptx.ShapeType.rect, {
+      x: cardX + 0.2,
+      y: cardY + 1.45,
+      w: cardW - 0.4,
+      h: cardH - 1.65,
+      fill: { color: ROW_LIGHT_GREEN },
+      line: { color: ACCENT_GREEN, width: 1 }
+    });
+
+    slideItem.addText(narasi, {
+      x: cardX + 0.32,
+      y: cardY + 1.55,
+      w: cardW - 0.64,
+      h: cardH - 1.85,
+      fontFace: 'Arial',
+      fontSize: 10.5,
+      color: TEXT_DARK,
+      valign: 'top'
+    });
   });
 
   // ===========================================================================

@@ -12,6 +12,7 @@ import { BIDANG_CONFIG, BidangIntelijen, KECAMATAN_TABANAN, KecamatanTabanan, SE
 import { formatTanggalIndonesia, formatAngka, getTriwulan } from '../utils/formatters';
 import { PrintHeaderA4 } from './PrintHeaderA4';
 import { FullReportSections, PrintOrientation } from './PrintA4Modal';
+import TabananSingleSlidePrint from './TabananSingleSlidePrint';
 
 const KECAMATAN_MAP_HOTSPOTS: Record<KecamatanTabanan, { x: number; y: number }> = {
   Pupuan: { x: 33, y: 25 },
@@ -70,17 +71,17 @@ export const PrintFullReportA4: React.FC<PrintFullReportA4Props> = ({
           )}
 
           {/* Ringkasan per Bidang */}
-          <div className="mb-4 print-avoid-break">
-            <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-900 border-l-4 border-[#8DC21F] pl-2 mb-2">
+          <div className="mb-2.5 print-avoid-break">
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-900 border-l-4 border-[#8DC21F] pl-2 mb-1.5">
               A. Rekapitulasi Peristiwa SIADIBIBAM per Bidang Intelijen
             </h3>
-            <table className="w-full border-collapse border border-slate-400 text-[10.5px]">
+            <table className="w-full border-collapse border border-slate-400 text-[10px]">
               <thead>
                 <tr className="bg-[#8DC21F] text-[#1B292F] font-bold">
-                  <th className="border border-slate-500 px-2 py-1.5 text-center w-12">KODE</th>
-                  <th className="border border-slate-500 px-2.5 py-1.5 text-left">BIDANG INTELIJEN</th>
-                  <th className="border border-slate-500 px-2.5 py-1.5 text-center w-24">SEKTOR</th>
-                  <th className="border border-slate-500 px-2.5 py-1.5 text-center w-28">JUMLAH DATA</th>
+                  <th className="border border-slate-500 px-2 py-1 text-center w-12">KODE</th>
+                  <th className="border border-slate-500 px-2.5 py-1 text-left">BIDANG INTELIJEN</th>
+                  <th className="border border-slate-500 px-2.5 py-1 text-center w-24">SEKTOR</th>
+                  <th className="border border-slate-500 px-2.5 py-1 text-center w-28">JUMLAH DATA</th>
                 </tr>
               </thead>
               <tbody>
@@ -89,26 +90,26 @@ export const PrintFullReportA4: React.FC<PrintFullReportA4Props> = ({
                   const count = kegiatanList.filter((k) => k.bidang === b).length;
                   return (
                     <tr key={b} className={idx % 2 === 0 ? 'bg-[#DCE9D0]' : 'bg-white'}>
-                      <td className="border border-slate-400 px-2 py-1.5 text-center font-mono font-bold">
+                      <td className="border border-slate-400 px-2 py-1 text-center font-mono font-bold">
                         {meta.kodeSlide}
                       </td>
-                      <td className="border border-slate-400 px-2.5 py-1.5 font-semibold">
+                      <td className="border border-slate-400 px-2.5 py-1 font-semibold">
                         {meta.judulPapan}
                       </td>
-                      <td className="border border-slate-400 px-2.5 py-1.5 text-center font-mono">
+                      <td className="border border-slate-400 px-2.5 py-1 text-center font-mono">
                         {meta.sektorList.length} Sektor
                       </td>
-                      <td className="border border-slate-400 px-2.5 py-1.5 text-center font-mono font-bold">
+                      <td className="border border-slate-400 px-2.5 py-1 text-center font-mono font-bold">
                         {count} Peristiwa
                       </td>
                     </tr>
                   );
                 })}
                 <tr className="bg-slate-100 font-bold">
-                  <td colSpan={3} className="border border-slate-400 px-2.5 py-1.5 text-right uppercase">
+                  <td colSpan={3} className="border border-slate-400 px-2.5 py-1 text-right uppercase">
                     Total Keseluruhan Register SIADIBIBAM
                   </td>
-                  <td className="border border-slate-400 px-2.5 py-1.5 text-center font-mono">
+                  <td className="border border-slate-400 px-2.5 py-1 text-center font-mono">
                     {kegiatanList.length} Peristiwa
                   </td>
                 </tr>
@@ -173,82 +174,98 @@ export const PrintFullReportA4: React.FC<PrintFullReportA4Props> = ({
         </section>
       )}
 
-      {/* 1B. PETA WILAYAH KABUPATEN TABANAN (SLIDE D.IN.2) */}
+      {/* 1B. PETA WILAYAH KABUPATEN TABANAN (SLIDE D.IN.2 OVERVIEW + PER KEGIATAN) */}
       {sections.peta && (
-        <section className={nextPageBreakClass()}>
-          {includeKop && (
-            <PrintHeaderA4
-              judulDokumen="PETA SEBARAN POTENSI INTELIJEN WILAYAH KABUPATEN TABANAN"
-              kodeSlide="SLIDE D.IN.2"
-              subJudul="Pemetaan 10 Kecamatan Wilayah Hukum Kejaksaan Negeri Tabanan"
-              orientasi={orientation}
-            />
-          )}
+        <>
+          <section className={nextPageBreakClass()}>
+            {includeKop && (
+              <PrintHeaderA4
+                judulDokumen="PETA SEBARAN POTENSI INTELIJEN WILAYAH KABUPATEN TABANAN"
+                kodeSlide="SLIDE D.IN.2"
+                subJudul="Rekapitulasi Pemetaan 10 Kecamatan Wilayah Hukum Kejaksaan Negeri Tabanan"
+                orientasi={orientation}
+              />
+            )}
 
-          <div className="grid grid-cols-12 gap-4 items-start print-avoid-break">
-            <div className="col-span-7 border border-slate-400 rounded-lg p-2 bg-slate-50">
-              <div className="relative w-full">
-                <img
-                  src="/peta_tabanan_resmi.png"
-                  alt="Peta Wilayah Kabupaten Tabanan"
-                  loading="eager"
-                  decoding="sync"
-                  className="w-full h-auto block"
-                />
-                {Object.entries(KECAMATAN_MAP_HOTSPOTS).map(([kecName, spot]) => {
-                  const count = kegiatanList.filter((k) => k.kecamatan === kecName).length;
-                  return (
-                    <div
-                      key={kecName}
-                      style={{
-                        left: `${spot.x}%`,
-                        top: `${spot.y}%`,
-                        transform: 'translate(-50%, -50%)'
-                      }}
-                      className={`absolute w-5 h-5 rounded-full flex items-center justify-center border font-mono text-[8.5px] font-bold ${
-                        count > 0
-                          ? 'bg-[#8DC21F] text-[#1B292F] border-slate-900'
-                          : 'bg-slate-800 text-white border-white'
-                      }`}
-                    >
-                      {count}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="col-span-5 space-y-2">
-              <table className="w-full border-collapse border border-slate-400 text-[10px]">
-                <thead>
-                  <tr className="bg-[#8DC21F] text-[#1B292F] font-bold">
-                    <th className="border border-slate-500 px-2 py-1 text-left">KECAMATAN</th>
-                    <th className="border border-slate-500 px-2 py-1 text-center w-16">KEGIATAN</th>
-                    <th className="border border-slate-500 px-2 py-1 text-left">STATUS</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {KECAMATAN_TABANAN.map((kec, idx) => {
-                    const items = kegiatanList.filter((k) => k.kecamatan === kec);
+            <div className="grid grid-cols-12 gap-4 items-start print-avoid-break">
+              <div className="col-span-6 border border-slate-400 rounded-lg p-2 bg-slate-50">
+                <div className="relative w-full">
+                  <img
+                    src="/peta_tabanan_resmi.png"
+                    alt="Peta Wilayah Kabupaten Tabanan"
+                    loading="eager"
+                    decoding="sync"
+                    className="w-full h-auto max-h-[125mm] object-contain block mx-auto"
+                  />
+                  {Object.entries(KECAMATAN_MAP_HOTSPOTS).map(([kecName, spot]) => {
+                    const count = kegiatanList.filter((k) => k.kecamatan === kecName).length;
                     return (
-                      <tr key={kec} className={idx % 2 === 0 ? 'bg-[#DCE9D0]' : 'bg-white'}>
-                        <td className="border border-slate-400 px-2 py-1 font-semibold">
-                          Kec. {kec}
-                        </td>
-                        <td className="border border-slate-400 px-2 py-1 text-center font-mono font-bold">
-                          {items.length}
-                        </td>
-                        <td className="border border-slate-400 px-2 py-1 text-[9.5px]">
-                          {items.length > 0 ? items[0].keterangan_sektor : 'Kondusif (Nihil)'}
-                        </td>
-                      </tr>
+                      <div
+                        key={kecName}
+                        style={{
+                          left: `${spot.x}%`,
+                          top: `${spot.y}%`,
+                          transform: 'translate(-50%, -50%)'
+                        }}
+                        className={`absolute w-5 h-5 rounded-full flex items-center justify-center border font-mono text-[8.5px] font-bold ${
+                          count > 0
+                            ? 'bg-[#8DC21F] text-[#1B292F] border-slate-900'
+                            : 'bg-slate-800 text-white border-white'
+                        }`}
+                      >
+                        {count}
+                      </div>
                     );
                   })}
-                </tbody>
-              </table>
+                </div>
+              </div>
+
+              <div className="col-span-6 space-y-2">
+                <table className="w-full border-collapse border border-slate-400 text-[10px]">
+                  <thead>
+                    <tr className="bg-[#8DC21F] text-[#1B292F] font-bold">
+                      <th className="border border-slate-500 px-2 py-1 text-left">KECAMATAN</th>
+                      <th className="border border-slate-500 px-2 py-1 text-center w-16">KEGIATAN</th>
+                      <th className="border border-slate-500 px-2 py-1 text-left">STATUS / SEKTOR</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {KECAMATAN_TABANAN.map((kec, idx) => {
+                      const items = kegiatanList.filter((k) => k.kecamatan === kec);
+                      return (
+                        <tr key={kec} className={idx % 2 === 0 ? 'bg-[#DCE9D0]' : 'bg-white'}>
+                          <td className="border border-slate-400 px-2 py-1 font-semibold">
+                            Kec. {kec}
+                          </td>
+                          <td className="border border-slate-400 px-2 py-1 text-center font-mono font-bold">
+                            {items.length}
+                          </td>
+                          <td className="border border-slate-400 px-2 py-1 text-[9.5px]">
+                            {items.length > 0 ? items[0].keterangan_sektor : 'Kondusif (Nihil)'}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
+
+          {/* Gambar Peta Berulang untuk Masing-Masing Kegiatan (1 Halaman = 1 Kegiatan) */}
+          {kegiatanList.map((kegiatan, idx) => (
+            <section key={`map-slide-${kegiatan.id}`} className="print-page-break">
+              <TabananSingleSlidePrint
+                kegiatan={kegiatan}
+                index={idx}
+                total={kegiatanList.length}
+                includeHeader={includeKop}
+                pageBreakBefore={false}
+                orientation={orientation}
+              />
+            </section>
+          ))}
+        </>
       )}
 
       {/* 2. TABEL SIADIBIBAM PER BIDANG */}
