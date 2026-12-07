@@ -134,7 +134,7 @@ export default function App() {
     try {
       setIsExporting(true);
       const provider = getPerkaraProvider();
-      const perkaraRes = await provider.getPerkara(2023, 2026);
+      const perkaraRes = await provider.getPerkara(2022, 2026);
       const perkaraList = Array.isArray(perkaraRes) ? perkaraRes : perkaraRes.data;
 
       const fileName = await exportToPptx({

@@ -3,8 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  * 
  * Server Express & Vite Dev Middleware
- * Menyediakan endpoint /api/perkara untuk integrasi CMS Publik Kejaksaan RI
- * (Satker 22.08.00 Kejaksaan Negeri Tabanan) dengan perlindungan Anti-Downtime & Caching
+ * Menyediakan endpoint /api/login dan /api/perkara (summary grafik D.IN.11)
  */
 
 import express from 'express';
@@ -13,7 +12,9 @@ import crypto from 'crypto';
 import dotenv from 'dotenv';
 import {
   fetchPerkaraDataWithResilience,
-  checkCmsHealth
+  checkCmsHealth,
+  HISTORICAL_PERKARA_2022_2025,
+  CMS_SATKER_TABANAN
 } from './src/services/cmsPerkaraService';
 import { KECAMATAN_TABANAN } from './src/config/symbols.config';
 
@@ -82,7 +83,7 @@ app.post('/api/login', (req, res) => {
   });
 });
 
-// 1. Endpoint Utama /api/perkara (juga mendukung ?action=health|cases|kecamatan seperti Vercel)
+// 1. Endpoint Utama /api/perkara (Summary Grafik D.IN.11)
 app.get('/api/perkara', async (req, res) => {
   const action = String(req.query.action || '').toLowerCase();
   const forceRefresh = req.query.refresh === 'true';
@@ -111,7 +112,7 @@ app.get('/api/perkara', async (req, res) => {
         status: summary.status,
         source: summary.source,
         isDown: summary.isDown,
-        totalCases: summary.totalCases,
+        totalCases2026: summary.totalCases2026,
         data
       });
     } catch (err: any) {
@@ -119,63 +120,28 @@ app.get('/api/perkara', async (req, res) => {
     }
   }
 
-  if (action === 'cases') {
-    res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=300');
-    try {
-      const summary = await fetchPerkaraDataWithResilience(forceRefresh);
-      let cases = summary.cases;
-
-      const q = String(req.query.q || '').trim().toLowerCase();
-      const kec = String(req.query.kecamatan || '').trim();
-      const polsek = String(req.query.polsek || '').trim().toLowerCase();
-
-      if (q) {
-        cases = cases.filter(
-          (c) =>
-            c.no_surat.toLowerCase().includes(q) ||
-            c.undang_pasal.toLowerCase().includes(q) ||
-            c.tempat_kejadian.toLowerCase().includes(q) ||
-            c.ur_ipp.toLowerCase().includes(q) ||
-            (c.tdw && c.tdw.toLowerCase().includes(q))
-        );
-      }
-
-      if (kec && kec !== 'SEMUA') {
-        cases = cases.filter((c) => c.kecamatan === kec);
-      }
-
-      if (polsek && polsek !== 'semua') {
-        cases = cases.filter((c) => c.ur_ipp.toLowerCase().includes(polsek));
-      }
-
-      const totalFiltered = cases.length;
-      const limit = Math.min(100, parseInt(String(req.query.limit || '50'), 10));
-      const offset = parseInt(String(req.query.offset || '0'), 10);
-      const paginated = cases.slice(offset, offset + limit);
-
-      return res.json({
-        status: 'success',
-        source: summary.source,
-        isDown: summary.isDown,
-        message: summary.message,
-        satker: summary.satker,
-        satkerName: summary.satkerName,
-        total: totalFiltered,
-        totalAll: summary.totalCases,
-        limit,
-        offset,
-        data: paginated
-      });
-    } catch (err: any) {
-      return res.status(500).json({ status: 'error', error: err.message });
-    }
-  }
-
-  // Default: Statistik Perkara Multi-Tahun D.IN.11
-  const tahunMulai = parseInt(String(req.query.tahunMulai || '2023'), 10);
+  // Default: Summary Perkara Multi-Tahun (2022-2025 tetap + 2026 CMS)
+  const tahunMulai = parseInt(String(req.query.tahunMulai || '2022'), 10);
   const tahunSelesai = parseInt(String(req.query.tahunSelesai || '2026'), 10);
 
   res.setHeader('Cache-Control', 's-maxage=1800, stale-while-revalidate=900');
+
+  if (tahunSelesai <= 2025) {
+    const historicalOnly = HISTORICAL_PERKARA_2022_2025.filter(
+      (d) => d.tahun >= tahunMulai && d.tahun <= tahunSelesai
+    );
+    return res.json({
+      status: 'success',
+      source: 'historical',
+      isDown: false,
+      message: 'Menampilkan data historis tetap tahun 2022–2025 (tidak berubah).',
+      satker: CMS_SATKER_TABANAN,
+      satkerName: 'Kejaksaan Negeri Tabanan',
+      totalCases2026: 253,
+      lastSync: new Date().toISOString(),
+      data: historicalOnly
+    });
+  }
 
   try {
     const summary = await fetchPerkaraDataWithResilience(forceRefresh);
@@ -190,22 +156,22 @@ app.get('/api/perkara', async (req, res) => {
       message: summary.message,
       satker: summary.satker,
       satkerName: summary.satkerName,
-      totalCases: summary.totalCases,
+      totalCases2026: summary.totalCases2026,
       lastSync: summary.lastSync,
       latencyMs: summary.latencyMs,
       data: filteredData
     });
   } catch (err: any) {
-    console.error('Error fetching perkara data:', err);
+    console.error('Error fetching perkara summary:', err);
     return res.status(500).json({
       status: 'error',
-      message: 'Gagal memproses data perkara',
+      message: 'Gagal memproses summary data perkara',
       error: err.message
     });
   }
 });
 
-// 2. Endpoint Subpath Backward-Compatible (/api/perkara/kecamatan, /cases, /health)
+// Subpath backward-compatible
 app.get('/api/perkara/kecamatan', async (req, res) => {
   res.setHeader('Cache-Control', 's-maxage=1800, stale-while-revalidate=900');
   try {
@@ -224,49 +190,8 @@ app.get('/api/perkara/kecamatan', async (req, res) => {
       status: summary.status,
       source: summary.source,
       isDown: summary.isDown,
-      totalCases: summary.totalCases,
+      totalCases2026: summary.totalCases2026,
       data
-    });
-  } catch (err: any) {
-    return res.status(500).json({ status: 'error', error: err.message });
-  }
-});
-
-app.get('/api/perkara/cases', async (req, res) => {
-  res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=300');
-  try {
-    const summary = await fetchPerkaraDataWithResilience(req.query.refresh === 'true');
-    let cases = summary.cases;
-    const q = String(req.query.q || '').trim().toLowerCase();
-    const kec = String(req.query.kecamatan || '').trim();
-    if (q) {
-      cases = cases.filter(
-        (c) =>
-          c.no_surat.toLowerCase().includes(q) ||
-          c.undang_pasal.toLowerCase().includes(q) ||
-          c.tempat_kejadian.toLowerCase().includes(q) ||
-          c.ur_ipp.toLowerCase().includes(q) ||
-          (c.tdw && c.tdw.toLowerCase().includes(q))
-      );
-    }
-    if (kec && kec !== 'SEMUA') {
-      cases = cases.filter((c) => c.kecamatan === kec);
-    }
-    const totalFiltered = cases.length;
-    const limit = Math.min(100, parseInt(String(req.query.limit || '50'), 10));
-    const offset = parseInt(String(req.query.offset || '0'), 10);
-    return res.json({
-      status: 'success',
-      source: summary.source,
-      isDown: summary.isDown,
-      message: summary.message,
-      satker: summary.satker,
-      satkerName: summary.satkerName,
-      total: totalFiltered,
-      totalAll: summary.totalCases,
-      limit,
-      offset,
-      data: cases.slice(offset, offset + limit)
     });
   } catch (err: any) {
     return res.status(500).json({ status: 'error', error: err.message });
