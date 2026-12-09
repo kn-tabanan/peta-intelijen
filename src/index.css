@@ -238,19 +238,33 @@
     overflow: visible !important;
   }
 
-  /* Perbaiki kontras grafik Recharts SVG di atas kertas putih */
+  /* Perbaiki kontras & skala grafik Recharts SVG di atas kertas putih */
+  .print-chart-svg .recharts-wrapper {
+    width: 100% !important;
+    height: auto !important;
+    max-width: 100% !important;
+  }
+
+  .print-chart-svg svg.recharts-surface {
+    width: 100% !important;
+    height: auto !important;
+    display: block !important;
+    overflow: visible !important;
+  }
+
   .recharts-cartesian-grid line {
     stroke: #cbd5e1 !important;
-    opacity: 0.8 !important;
+    opacity: 0.85 !important;
   }
 
   .recharts-text,
   .recharts-cartesian-axis-tick-value,
   .recharts-cartesian-axis-tick-value tspan {
-    fill: #1e293b !important;
+    fill: #0f172a !important;
   }
 
-  .recharts-legend-item-text {
+  .recharts-legend-item-text,
+  .recharts-legend-item span {
     color: #0f172a !important;
   }
 

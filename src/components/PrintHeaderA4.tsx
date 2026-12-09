@@ -30,11 +30,11 @@ export const PrintHeaderA4: React.FC<PrintHeaderA4Props> = ({
   }).format(new Date());
 
   return (
-    <div className="hidden print:block mb-3 text-slate-900">
+    <div className="hidden print:block mb-2 text-slate-900">
       {/* Header Slide Bar Resmi Kejaksaan */}
-      <div className="flex items-center justify-between gap-4 border-b-2 border-[#8DC21F] pb-2 mb-2">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-full border border-[#8DC21F] overflow-hidden bg-white p-1 shrink-0 flex items-center justify-center">
+      <div className="flex items-center justify-between gap-4 border-b-2 border-[#8DC21F] pb-1.5 mb-1.5">
+        <div className="flex items-center gap-2.5">
+          <div className="w-10 h-10 rounded-full border border-[#8DC21F] overflow-hidden bg-white p-0.5 shrink-0 flex items-center justify-center">
             <img
               src={KEJAKSAAN_LOGO_URL}
               alt="Logo Kejaksaan RI"
@@ -42,7 +42,7 @@ export const PrintHeaderA4: React.FC<PrintHeaderA4Props> = ({
             />
           </div>
           <div className="leading-tight">
-            <p className="text-[9.5px] font-bold tracking-widest uppercase text-slate-600">
+            <p className="text-[9px] font-bold tracking-widest uppercase text-slate-600">
               KEJAKSAAN REPUBLIK INDONESIA · KEJAKSAAN TINGGI BALI
             </p>
             <h1 className="text-sm font-extrabold tracking-tight uppercase text-slate-950">
@@ -64,7 +64,7 @@ export const PrintHeaderA4: React.FC<PrintHeaderA4Props> = ({
       </div>
 
       {/* Judul Slide */}
-      <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 mb-2">
+      <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 mb-1">
         <h2 className="text-xs font-extrabold uppercase tracking-wide text-slate-950">
           {judulDokumen}
         </h2>
