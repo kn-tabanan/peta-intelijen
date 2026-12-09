@@ -20,7 +20,7 @@ import HeaderPapan from './components/HeaderPapan';
 import DashboardOverview from './components/DashboardOverview';
 import TabelSiadibibam from './components/TabelSiadibibam';
 import PetaTabanan from './components/PetaTabanan';
-import PenkumLuhkumView from './components/PenkumLuhkumView';
+import PenkumLuhkumView, { PenkumSlideMode } from './components/PenkumLuhkumView';
 import GrafikPenkum from './components/GrafikPenkum';
 import GrafikPerkara from './components/GrafikPerkara';
 import FormKegiatan from './components/FormKegiatan';
@@ -46,6 +46,7 @@ export default function App() {
     'Ideologi, Politik, Pertahanan dan Keamanan'
   );
   const [petaBidangFilter, setPetaBidangFilter] = useState<string>('SEMUA');
+  const [penkumSlide, setPenkumSlide] = useState<PenkumSlideMode>('D.IN.7');
 
   const [kegiatanList, setKegiatanList] = useState<KegiatanPeta[]>([]);
   const [penkumList, setPenkumList] = useState<PeneranganHukum[]>([]);
@@ -81,7 +82,8 @@ export default function App() {
       ringkasan: true,
       peta: true,
       bidangList: allBidangKeys,
-      penkum: true,
+      din7: true,
+      din8: true,
       perkara: true
     }
   });
@@ -219,10 +221,17 @@ export default function App() {
         };
       }
       case 'penkum':
+        if (penkumSlide === 'D.IN.8') {
+          return {
+            judul: 'DATA FOTO DOKUMENTASI KEGIATAN PENERANGAN HUKUM DAN PENYULUHAN HUKUM',
+            kode: 'SLIDE D.IN.8',
+            subJudul: 'Dokumentasi Foto/Video Kegiatan Penerangan Hukum dan Penyuluhan Hukum per Triwulan (I–IV)'
+          };
+        }
         return {
-          judul: 'DATA PENERANGAN DAN PENYULUHAN HUKUM (PENKUM / LUHKUM)',
-          kode: 'SLIDE D.IN.7 – D.IN.8',
-          subJudul: 'Pembinaan Masyarakat Taat Hukum, Jaksa Masuk Sekolah, dan Jaksa Menyapa'
+          judul: 'DATA PELAKSANAAN KEGIATAN PENERANGAN HUKUM DAN PENYULUHAN HUKUM',
+          kode: 'SLIDE D.IN.7',
+          subJudul: 'Rekapitulasi Tema, Waktu, Tempat, dan Jumlah Peserta per Triwulan (I–IV)'
         };
       case 'grafik-penkum':
         return {
@@ -486,6 +495,8 @@ export default function App() {
             <PenkumLuhkumView
               penkumList={penkumList}
               currentUser={currentUser}
+              activeSlide={penkumSlide}
+              onSlideChange={setPenkumSlide}
               onSavePenkum={handleSavePenkum}
               onDeletePenkum={handleDeletePenkum}
             />
@@ -518,6 +529,7 @@ export default function App() {
         isOpen={showPrintModal}
         activeTab={activeTab}
         selectedBidang={selectedBidang}
+        penkumSlide={penkumSlide}
         defaultOrientation={getRecommendedOrientation(activeTab)}
         isExportingPptx={isExporting}
         onClose={() => setShowPrintModal(false)}

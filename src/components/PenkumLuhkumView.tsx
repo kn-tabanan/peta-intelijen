@@ -1,58 +1,28 @@
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
- * 
- * Penerangan dan Penyuluhan Hukum (Slide D.IN.7 s.d. D.IN.8)
- * - Tampilan 4 kolom triwulan (Tema, Waktu, Tempat, Jumlah Peserta)
- * - Galeri Foto Dokumentasi per Triwulan dengan Keterangan Foto
+ *
+ * Penerangan dan Penyuluhan Hukum (Dipisah antara Slide D.IN.7 dan D.IN.8)
+ * - D.IN.7: Data Pelaksanaan Kegiatan Penerangan Hukum & Penyuluhan Hukum (2 papan × 4 triwulan)
+ * - D.IN.8: Data Foto Dokumentasi Kegiatan Penerangan Hukum & Penyuluhan Hukum (2 papan header hijau × 4 triwulan)
  * - Form Tambah/Ubah Kegiatan Penkum & Luhkum
  */
 
-import React, { useState, useEffect } from 'react';
-import { Plus, Users, Calendar, MapPin, Image as ImageIcon, Trash2, Edit3, X, Eye } from 'lucide-react';
+import React, { useState } from 'react';
+import { Plus, X, FileText, Camera, Trash2 } from 'lucide-react';
 import { PeneranganHukum, UserProfile } from '../types';
 import { KECAMATAN_TABANAN, KecamatanTabanan } from '../config/symbols.config';
-import { formatTanggalIndonesia, formatAngka, getImageUrlCandidates, normalizeImageUrl } from '../utils/formatters';
+import { normalizeImageUrl, toRoman } from '../utils/formatters';
+import { DokumentasiImage } from './DokumentasiImage';
+import { PenkumDin7Board, PenkumDin8Board } from './PenkumBoards';
 
-interface DokumentasiImageProps {
-  url: string;
-  alt: string;
-  className?: string;
-}
-
-const DokumentasiImage: React.FC<DokumentasiImageProps> = ({ url, alt, className = '' }) => {
-  const candidates = getImageUrlCandidates(url);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    setAttempt(0);
-  }, [url]);
-
-  if (candidates.length === 0 || attempt >= candidates.length) {
-    return (
-      <div className="w-full h-full flex flex-col items-center justify-center bg-[#1A262D] text-slate-400 p-2 text-center gap-1">
-        <ImageIcon className="w-4 h-4 text-slate-500" />
-        <span className="text-[9px] leading-tight">
-          Gagal memuat foto (pastikan link publik)
-        </span>
-      </div>
-    );
-  }
-
-  return (
-    <img
-      src={candidates[attempt]}
-      alt={alt}
-      className={className}
-      referrerPolicy="no-referrer"
-      onError={() => setAttempt((prev) => prev + 1)}
-    />
-  );
-};
+export type PenkumSlideMode = 'D.IN.7' | 'D.IN.8';
 
 interface PenkumLuhkumViewProps {
   penkumList: PeneranganHukum[];
   currentUser: UserProfile;
+  activeSlide?: PenkumSlideMode;
+  onSlideChange?: (slide: PenkumSlideMode) => void;
   onSavePenkum: (data: Omit<PeneranganHukum, 'id' | 'created_at'> & { id?: string }) => void;
   onDeletePenkum: (id: string) => void;
 }
@@ -60,13 +30,24 @@ interface PenkumLuhkumViewProps {
 export const PenkumLuhkumView: React.FC<PenkumLuhkumViewProps> = ({
   penkumList,
   currentUser,
+  activeSlide,
+  onSlideChange,
   onSavePenkum,
   onDeletePenkum
 }) => {
+  const [internalSlide, setInternalSlide] = useState<PenkumSlideMode>('D.IN.7');
+  const currentSlide = activeSlide ?? internalSlide;
+
+  const handleSelectSlide = (slide: PenkumSlideMode) => {
+    setInternalSlide(slide);
+    if (onSlideChange) onSlideChange(slide);
+  };
+
   const [selectedTriwulan, setSelectedTriwulan] = useState<number | 'SEMUA'>('SEMUA');
   const [showModal, setShowModal] = useState<boolean>(false);
   const [editingItem, setEditingItem] = useState<PeneranganHukum | null>(null);
   const [viewingPhoto, setViewingPhoto] = useState<{ url: string; keterangan?: string } | null>(null);
+  const [deleteConfirmItem, setDeleteConfirmItem] = useState<PeneranganHukum | null>(null);
 
   // Form states
   const [jenis, setJenis] = useState<'Penkum' | 'Luhkum'>('Penkum');
@@ -84,10 +65,10 @@ export const PenkumLuhkumView: React.FC<PenkumLuhkumViewProps> = ({
 
   const canEdit = currentUser.role === 'admin' || currentUser.role === 'penginput';
 
-  const openAddModal = (tw?: number) => {
+  const openAddModal = (preJenis: 'Penkum' | 'Luhkum' = 'Penkum', tw: 1 | 2 | 3 | 4 = 1) => {
     setEditingItem(null);
-    setJenis('Penkum');
-    setTriwulan((tw as 1 | 2 | 3 | 4) || 1);
+    setJenis(preJenis);
+    setTriwulan(tw);
     setTahun(2025);
     setTemaInput('');
     setTanggal(new Date().toISOString().split('T')[0]);
@@ -95,6 +76,8 @@ export const PenkumLuhkumView: React.FC<PenkumLuhkumViewProps> = ({
     setKecamatan('Tabanan');
     setJumlahPeserta(50);
     setTarget(1);
+    setFotoUrlInput('');
+    setFotoKetInput('');
     setFotoList([]);
     setShowModal(true);
   };
@@ -110,6 +93,8 @@ export const PenkumLuhkumView: React.FC<PenkumLuhkumViewProps> = ({
     setKecamatan(item.kecamatan);
     setJumlahPeserta(item.jumlah_peserta);
     setTarget(item.target);
+    setFotoUrlInput('');
+    setFotoKetInput('');
     setFotoList(item.foto_urls || []);
     setShowModal(true);
   };
@@ -127,11 +112,16 @@ export const PenkumLuhkumView: React.FC<PenkumLuhkumViewProps> = ({
     setFotoList(fotoList.filter((_, i) => i !== index));
   };
 
+  const handleRequestDelete = (id: string) => {
+    const found = penkumList.find((p) => p.id === id) || null;
+    setDeleteConfirmItem(found);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!tempat || !temaInput) return;
 
-    const temaArray = temaInput.split(';').map(t => t.trim()).filter(Boolean);
+    const temaArray = temaInput.split(';').map((t) => t.trim()).filter(Boolean);
     const finalFotoList = fotoUrlInput.trim()
       ? [...fotoList, { url: normalizeImageUrl(fotoUrlInput.trim()), keterangan: fotoKetInput.trim() || undefined }]
       : fotoList;
@@ -156,27 +146,32 @@ export const PenkumLuhkumView: React.FC<PenkumLuhkumViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 print:space-y-2">
       {/* Title & Toolbar */}
-      <div className="bg-[#202D34] p-4 rounded-lg border border-[#374853] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
+      <div className="bg-[#202D34] p-4 rounded-lg border border-[#374853] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm print:hidden">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="bg-[#8DC21F] text-[#1B292F] text-xs font-mono font-extrabold px-2 py-0.5 rounded">
-              SLIDE D.IN.7 s.d. D.IN.8
+              SLIDE {currentSlide}
             </span>
             <h2 className="text-base sm:text-lg font-extrabold text-[#8DC21F] uppercase">
-              PENERANGAN DAN PENYULUHAN HUKUM (PENKUM / LUHKUM)
+              {currentSlide === 'D.IN.7'
+                ? 'DATA PELAKSANAAN KEGIATAN PENKUM & LUHKUM'
+                : 'DATA FOTO DOKUMENTASI KEGIATAN PENKUM & LUHKUM'}
             </h2>
           </div>
           <p className="text-xs text-slate-300 mt-1">
-            Data pembinaan masyarakat taat hukum, program Jaksa Masuk Sekolah (JMS), dan Jaksa Menyapa se-Kabupaten Tabanan.
+            {currentSlide === 'D.IN.7'
+              ? 'Papan rekapitulasi pelaksanaan Penerangan Hukum dan Penyuluhan Hukum per Triwulan (I–IV).'
+              : 'Papan galeri foto/video dokumentasi kegiatan Penerangan Hukum dan Penyuluhan Hukum per Triwulan (I–IV).'}
           </p>
         </div>
 
         {canEdit && (
           <button
-            onClick={() => openAddModal()}
-            className="flex items-center gap-2 px-4 py-2 bg-[#8DC21F] hover:bg-[#9dd824] text-[#1B292F] font-bold text-xs rounded-md shadow-sm transition-colors whitespace-nowrap shrink-0 print:hidden"
+            type="button"
+            onClick={() => openAddModal('Penkum', 1)}
+            className="flex items-center gap-2 px-4 py-2 bg-[#8DC21F] hover:bg-[#9dd824] text-[#1B292F] font-bold text-xs rounded-md shadow-sm transition-colors whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>Tambah Data Penkum/Luhkum</span>
@@ -184,186 +179,135 @@ export const PenkumLuhkumView: React.FC<PenkumLuhkumViewProps> = ({
         )}
       </div>
 
-      {/* Triwulan Segmented Selector (Flex Wrap Tanpa Scroll) */}
-      <div className="flex flex-wrap items-center gap-2 text-xs print:hidden">
-        <button
-          onClick={() => setSelectedTriwulan('SEMUA')}
-          className={`px-3 py-1.5 rounded-md font-semibold transition-colors ${
-            selectedTriwulan === 'SEMUA'
-              ? 'bg-[#8DC21F] text-[#1B292F] shadow-sm'
-              : 'bg-[#202D34] text-slate-300 hover:text-white'
-          }`}
-        >
-          Semua Triwulan (4 Kolom)
-        </button>
-        {[1, 2, 3, 4].map((tw) => (
+      {/* Pemisah Output: Tab D.IN.7 vs D.IN.8 & Filter Triwulan (Layar saja) */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 print:hidden">
+        {/* Segmented Output Switcher D.IN.7 vs D.IN.8 */}
+        <div className="inline-flex flex-wrap items-center gap-1.5 bg-[#1A262D] p-1.5 rounded-lg border border-[#374853]">
           <button
-            key={tw}
-            onClick={() => setSelectedTriwulan(tw)}
-            className={`px-3 py-1.5 rounded-md font-semibold transition-colors ${
-              selectedTriwulan === tw
+            type="button"
+            onClick={() => handleSelectSlide('D.IN.7')}
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-bold transition-colors ${
+              currentSlide === 'D.IN.7'
                 ? 'bg-[#8DC21F] text-[#1B292F] shadow-sm'
-                : 'bg-[#202D34] text-slate-300 hover:text-white'
+                : 'text-slate-300 hover:text-white hover:bg-[#202D34]'
             }`}
           >
-            Triwulan {tw}
+            <FileText className="w-3.5 h-3.5 shrink-0" />
+            <span>D.IN.7 · Data Pelaksanaan Kegiatan</span>
           </button>
-        ))}
+
+          <button
+            type="button"
+            onClick={() => handleSelectSlide('D.IN.8')}
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-md text-xs font-bold transition-colors ${
+              currentSlide === 'D.IN.8'
+                ? 'bg-[#8DC21F] text-[#1B292F] shadow-sm'
+                : 'text-slate-300 hover:text-white hover:bg-[#202D34]'
+            }`}
+          >
+            <Camera className="w-3.5 h-3.5 shrink-0" />
+            <span>D.IN.8 · Foto Dokumentasi Kegiatan</span>
+          </button>
+        </div>
+
+        {/* Filter Triwulan */}
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <button
+            type="button"
+            onClick={() => setSelectedTriwulan('SEMUA')}
+            className={`px-3 py-1.5 rounded-md font-semibold transition-colors ${
+              selectedTriwulan === 'SEMUA'
+                ? 'bg-[#8DC21F] text-[#1B292F] shadow-sm'
+                : 'bg-[#202D34] text-slate-300 hover:text-white border border-[#374853]'
+            }`}
+          >
+            Semua (TW I–IV)
+          </button>
+          {([1, 2, 3, 4] as const).map((tw) => (
+            <button
+              key={tw}
+              type="button"
+              onClick={() => setSelectedTriwulan(tw)}
+              className={`px-3 py-1.5 rounded-md font-semibold transition-colors ${
+                selectedTriwulan === tw
+                  ? 'bg-[#8DC21F] text-[#1B292F] shadow-sm'
+                  : 'bg-[#202D34] text-slate-300 hover:text-white border border-[#374853]'
+              }`}
+            >
+              TW {toRoman(tw)}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* 4 Kolom Triwulan Standar Papan Peta */}
-      <div className={`grid grid-cols-1 ${selectedTriwulan === 'SEMUA' ? 'md:grid-cols-2 lg:grid-cols-4 print:grid-cols-2' : 'grid-cols-1'} gap-4`}>
-        {[1, 2, 3, 4]
-          .filter((tw) => selectedTriwulan === 'SEMUA' || selectedTriwulan === tw)
-          .map((tw) => {
-            const items = penkumList.filter((p) => p.triwulan === tw);
-            const totalPeserta = items.reduce((acc, curr) => acc + curr.jumlah_peserta, 0);
+      {/* Konten Output Terpisah */}
+      {currentSlide === 'D.IN.7' ? (
+        <PenkumDin7Board
+          penkumList={penkumList}
+          selectedTriwulan={selectedTriwulan}
+          canEdit={canEdit}
+          onAdd={openAddModal}
+          onEdit={openEditModal}
+          onDelete={handleRequestDelete}
+        />
+      ) : (
+        <PenkumDin8Board
+          penkumList={penkumList}
+          selectedTriwulan={selectedTriwulan}
+          canEdit={canEdit}
+          onAdd={openAddModal}
+          onEdit={openEditModal}
+          onDelete={handleRequestDelete}
+          onViewPhoto={(foto) => setViewingPhoto(foto)}
+        />
+      )}
 
-            return (
-              <div
-                key={tw}
-                className="bg-[#202D34] rounded-lg border border-[#374853] flex flex-col overflow-hidden shadow-md"
+      {/* Modal Konfirmasi Hapus */}
+      {deleteConfirmItem && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 print:hidden"
+          onClick={() => setDeleteConfirmItem(null)}
+        >
+          <div
+            className="bg-[#202D34] border border-[#3E525E] rounded-xl max-w-md w-full p-5 shadow-2xl space-y-4 text-xs"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-2.5 text-rose-400 font-bold text-sm">
+              <Trash2 className="w-4 h-4 shrink-0" />
+              <span>Konfirmasi Hapus Data {deleteConfirmItem.jenis}</span>
+            </div>
+            <p className="text-slate-300 leading-relaxed">
+              Hapus kegiatan{' '}
+              <strong className="text-white">{(deleteConfirmItem.tema || []).join('; ')}</strong>{' '}
+              pada Triwulan {toRoman(deleteConfirmItem.triwulan)}?
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#2B3A42]">
+              <button
+                type="button"
+                onClick={() => setDeleteConfirmItem(null)}
+                className="px-3.5 py-1.5 rounded bg-[#2B3A42] text-slate-200 font-semibold"
               >
-                {/* Column Header */}
-                <div className="bg-[#8DC21F] text-[#1B292F] px-4 py-2.5 font-bold flex items-center justify-between">
-                  <span className="text-xs uppercase tracking-wider">
-                    TRIWULAN {tw}
-                  </span>
-                  <span className="text-[11px] font-mono font-extrabold bg-[#1B292F] text-[#8DC21F] px-2 py-0.5 rounded">
-                    {items.length} Kegiatan
-                  </span>
-                </div>
-
-                {/* Sub-header metric */}
-                <div className="bg-[#1A262D] px-4 py-2 border-b border-[#2B3A42] flex items-center justify-between text-[11px] text-slate-300">
-                  <span>Total Peserta:</span>
-                  <span className="font-mono font-bold text-[#8DC21F]">
-                    {formatAngka(totalPeserta)} orang
-                  </span>
-                </div>
-
-                {/* Column Content List */}
-                <div className="p-3 space-y-3 flex-1 overflow-y-auto max-h-[500px] print-expand-scroll">
-                  {items.length === 0 ? (
-                    <div className="py-8 text-center text-slate-400 text-xs italic">
-                      Belum ada data pada Triwulan {tw}
-                    </div>
-                  ) : (
-                    items.map((item) => (
-                      <div
-                        key={item.id}
-                        className="bg-[#2B3A42] p-3 rounded-md border border-[#3E525E] space-y-2 text-xs relative group print-avoid-break"
-                      >
-                        {/* Jenis Badge */}
-                        <div className="flex items-center justify-between">
-                          <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase font-mono ${
-                              item.jenis === 'Penkum'
-                                ? 'bg-sky-950 text-sky-300 border border-sky-500/40 print:bg-sky-100 print:text-sky-900'
-                                : 'bg-emerald-950 text-emerald-300 border border-emerald-500/40 print:bg-emerald-100 print:text-emerald-900'
-                            }`}
-                          >
-                            {item.jenis === 'Penkum' ? 'Penerangan Hukum' : 'Penyuluhan Hukum'}
-                          </span>
-
-                          {canEdit && (
-                            <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100 print:hidden">
-                              <button
-                                onClick={() => openEditModal(item)}
-                                className="p-1 hover:text-[#8DC21F] text-slate-400"
-                                title="Ubah data"
-                              >
-                                <Edit3 className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                onClick={() => {
-                                  if (confirm('Hapus kegiatan ini?')) {
-                                    onDeletePenkum(item.id);
-                                  }
-                                }}
-                                className="p-1 hover:text-rose-400 text-slate-400"
-                                title="Hapus data"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Tema */}
-                        <div className="font-semibold text-slate-100 leading-tight">
-                          {(item.tema || []).map((t, idx) => (
-                            <p key={idx}>{t}</p>
-                          ))}
-                        </div>
-
-                        {/* Metadata: Waktu & Lokasi */}
-                        <div className="pt-2 border-t border-[#374853] space-y-1 text-[11px] text-slate-300">
-                          <div className="flex items-center gap-1.5">
-                            <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            <span className="font-mono">{formatTanggalIndonesia(item.tanggal)}</span>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            <span className="truncate print:whitespace-normal print:overflow-visible">{item.tempat} (Kec. {item.kecamatan})</span>
-                          </div>
-                          <div className="flex items-center gap-1.5 font-bold text-[#8DC21F]">
-                            <Users className="w-3.5 h-3.5 shrink-0" />
-                            <span className="font-mono">{formatAngka(item.jumlah_peserta)} Peserta</span>
-                          </div>
-                        </div>
-
-                        {/* Galeri Foto Dokumentasi */}
-                        {item.foto_urls && item.foto_urls.length > 0 && (
-                          <div className="pt-2 border-t border-[#374853]">
-                            <span className="text-[10px] text-slate-400 font-medium block mb-1">
-                              Dokumentasi ({item.foto_urls.length} Foto):
-                            </span>
-                            <div className="grid grid-cols-2 gap-1.5">
-                              {item.foto_urls.map((foto, fIdx) => (
-                                <div
-                                  key={fIdx}
-                                  onClick={() => setViewingPhoto(foto)}
-                                  className="relative aspect-video rounded overflow-hidden cursor-pointer border border-[#3E525E] hover:border-[#8DC21F] group/foto"
-                                >
-                                  <DokumentasiImage
-                                    url={foto.url}
-                                    alt={foto.keterangan || 'Dokumentasi Penkum'}
-                                    className="w-full h-full object-cover transition-transform group-hover/foto:scale-105"
-                                  />
-                                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/foto:opacity-100 flex items-center justify-center transition-opacity">
-                                    <Eye className="w-4 h-4 text-white" />
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    ))
-                  )}
-                </div>
-
-                {/* Column Action Footer */}
-                {canEdit && (
-                  <div className="p-2.5 bg-[#1A262D] border-t border-[#374853] print:hidden">
-                    <button
-                      onClick={() => openAddModal(tw)}
-                      className="w-full py-1.5 text-xs text-center text-[#8DC21F] hover:bg-[#202D34] rounded transition-colors font-semibold"
-                    >
-                      + Tambah di TW {tw}
-                    </button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-      </div>
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onDeletePenkum(deleteConfirmItem.id);
+                  setDeleteConfirmItem(null);
+                }}
+                className="px-4 py-1.5 rounded bg-rose-600 hover:bg-rose-500 text-white font-bold"
+              >
+                Hapus
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal Lightbox Foto Dokumentasi */}
       {viewingPhoto && (
         <div
-          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 print:hidden"
           onClick={() => setViewingPhoto(null)}
         >
           <div
@@ -371,8 +315,9 @@ export const PenkumLuhkumView: React.FC<PenkumLuhkumViewProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="p-4 border-b border-[#2B3A42] flex items-center justify-between">
-              <span className="text-xs font-bold text-white">Dokumentasi Kegiatan Intelijen</span>
+              <span className="text-xs font-bold text-white">Dokumentasi Kegiatan Intelijen (D.IN.8)</span>
               <button
+                type="button"
                 onClick={() => setViewingPhoto(null)}
                 className="text-slate-400 hover:text-white"
               >
@@ -397,13 +342,14 @@ export const PenkumLuhkumView: React.FC<PenkumLuhkumViewProps> = ({
 
       {/* Modal Input/Edit Penkum Luhkum */}
       {showModal && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto print:hidden">
           <div className="bg-[#202D34] border border-[#3E525E] rounded-xl w-full max-w-2xl my-8 overflow-hidden shadow-2xl">
             <div className="bg-[#1A262D] px-6 py-4 border-b border-[#2B3A42] flex items-center justify-between">
               <h3 className="text-base font-bold text-white">
                 {editingItem ? 'Ubah Data Penerangan/Penyuluhan Hukum' : 'Tambah Kegiatan Penkum / Luhkum'}
               </h3>
               <button
+                type="button"
                 onClick={() => setShowModal(false)}
                 className="text-slate-400 hover:text-white"
               >
@@ -432,10 +378,10 @@ export const PenkumLuhkumView: React.FC<PenkumLuhkumViewProps> = ({
                     onChange={(e) => setTriwulan(Number(e.target.value) as 1 | 2 | 3 | 4)}
                     className="w-full bg-[#2B3A42] border border-[#3E525E] p-2 rounded text-slate-100"
                   >
-                    <option value={1}>Triwulan 1</option>
-                    <option value={2}>Triwulan 2</option>
-                    <option value={3}>Triwulan 3</option>
-                    <option value={4}>Triwulan 4</option>
+                    <option value={1}>Triwulan I</option>
+                    <option value={2}>Triwulan II</option>
+                    <option value={3}>Triwulan III</option>
+                    <option value={4}>Triwulan IV</option>
                   </select>
                 </div>
               </div>
@@ -506,9 +452,9 @@ export const PenkumLuhkumView: React.FC<PenkumLuhkumViewProps> = ({
                 </div>
               </div>
 
-              {/* Foto Dokumentasi Upload / URL */}
+              {/* Foto Dokumentasi Upload / URL (Untuk D.IN.8) */}
               <div className="space-y-2 pt-2 border-t border-[#2B3A42]">
-                <label className="block font-semibold">Foto Dokumentasi Kegiatan</label>
+                <label className="block font-semibold">Foto Dokumentasi Kegiatan (D.IN.8)</label>
                 <div className="flex gap-2">
                   <input
                     type="text"

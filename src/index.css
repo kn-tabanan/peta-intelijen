@@ -164,8 +164,22 @@
     color: #1B292F !important;
   }
 
+  #a4-active-view .bg-\[\#76A832\],
+  #a4-full-report .bg-\[\#76A832\] {
+    background-color: #76A832 !important;
+    color: #1B292F !important;
+  }
+
+  #a4-active-view .bg-\[\#9AC757\],
+  #a4-full-report .bg-\[\#9AC757\] {
+    background-color: #9AC757 !important;
+    color: #1B292F !important;
+  }
+
   #a4-active-view tr.bg-\[\#DCE9D0\],
-  #a4-full-report tr.bg-\[\#DCE9D0\] {
+  #a4-active-view .bg-\[\#DCE9D0\],
+  #a4-full-report tr.bg-\[\#DCE9D0\],
+  #a4-full-report .bg-\[\#DCE9D0\] {
     background-color: #DCE9D0 !important;
     color: #1B292F !important;
   }

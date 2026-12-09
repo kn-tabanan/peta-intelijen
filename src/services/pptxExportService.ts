@@ -23,7 +23,12 @@ import {
   KecamatanTabanan,
   BidangIntelijen
 } from '../config/symbols.config';
-import { formatTanggalIndonesia } from '../utils/formatters';
+import {
+  formatAngka,
+  formatTanggalIndonesia,
+  getImageUrlCandidates,
+  toRoman
+} from '../utils/formatters';
 
 const KEJAKSAAN_LOGO_URL = '/assets/aistudio/Kejaksaan_Agung_Republik_Indonesia_new_logo_0f5a8219.png';
 
@@ -40,11 +45,14 @@ const KECAMATAN_MAP_HOTSPOTS: Record<KecamatanTabanan, { x: number; y: number }>
   Kediri: { x: 65, y: 83 }
 };
 
-async function fetchAssetAsDataUrl(url: string): Promise<string | null> {
+async function fetchAssetAsDataUrl(url: string, timeoutMs = 4000): Promise<string | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: controller.signal });
     if (!res.ok) return null;
     const blob = await res.blob();
+    if (!blob.type.startsWith('image/')) return null;
     return await new Promise<string | null>((resolve) => {
       const reader = new FileReader();
       reader.onloadend = () => {
@@ -55,7 +63,18 @@ async function fetchAssetAsDataUrl(url: string): Promise<string | null> {
     });
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
+}
+
+async function fetchImageWithCandidates(rawUrl: string): Promise<string | null> {
+  const candidates = getImageUrlCandidates(rawUrl);
+  for (const candidate of candidates) {
+    const dataUrl = await fetchAssetAsDataUrl(candidate, 2500);
+    if (dataUrl) return dataUrl;
+  }
+  return null;
 }
 
 export async function exportToPptx(params: {
@@ -580,34 +599,328 @@ export async function exportToPptx(params: {
   });
 
   // ===========================================================================
-  // SLIDE 8: PENERANGAN & PENYULUHAN HUKUM (D.IN.7 - D.IN.8)
+  // SLIDE D.IN.7: DATA PELAKSANAAN KEGIATAN PENKUM & LUHKUM (TERPISAH DARI D.IN.8)
   // ===========================================================================
-  const slidePenkum = createBaseSlide('DATA PENERANGAN DAN PENYULUHAN HUKUM (PENKUM / LUHKUM)', 'D.IN.7-8');
-
-  const penkumHeader = [
-    { text: 'TRIWULAN', options: { bold: true, fill: { color: ACCENT_GREEN }, color: '1B292F', align: 'center' } },
-    { text: 'JENIS', options: { bold: true, fill: { color: ACCENT_GREEN }, color: '1B292F', align: 'center' } },
-    { text: 'TEMA / MATERI HUKUM', options: { bold: true, fill: { color: ACCENT_GREEN }, color: '1B292F' } },
-    { text: 'WAKTU & TEMPAT', options: { bold: true, fill: { color: ACCENT_GREEN }, color: '1B292F' } },
-    { text: 'PESERTA', options: { bold: true, fill: { color: ACCENT_GREEN }, color: '1B292F', align: 'center' } }
+  const din7Sections: { jenis: 'Penkum' | 'Luhkum'; boardTitle: string }[] = [
+    { jenis: 'Penkum', boardTitle: 'PELAKSANAAN KEGIATAN PENERANGAN HUKUM' },
+    { jenis: 'Luhkum', boardTitle: 'PELAKSANAAN KEGIATAN PENYULUHAN HUKUM' }
   ];
 
-  const penkumRows = penkumList.map((p, idx) => [
-    { text: `Triwulan ${p.triwulan}`, options: { fill: { color: idx % 2 === 0 ? ROW_LIGHT_GREEN : 'FFFFFF' }, color: TEXT_DARK, align: 'center', bold: true } },
-    { text: p.jenis, options: { fill: { color: idx % 2 === 0 ? ROW_LIGHT_GREEN : 'FFFFFF' }, color: TEXT_DARK, align: 'center', bold: true } },
-    { text: (p.tema || []).join('; '), options: { fill: { color: idx % 2 === 0 ? ROW_LIGHT_GREEN : 'FFFFFF' }, color: TEXT_DARK } },
-    { text: `${formatTanggalIndonesia(p.tanggal)}\n${p.tempat} (${p.kecamatan})`, options: { fill: { color: idx % 2 === 0 ? ROW_LIGHT_GREEN : 'FFFFFF' }, color: TEXT_DARK, fontSize: 9 } },
-    { text: `${p.jumlah_peserta} Orang`, options: { fill: { color: idx % 2 === 0 ? ROW_LIGHT_GREEN : 'FFFFFF' }, color: TEXT_DARK, align: 'center', bold: true } }
-  ]);
+  din7Sections.forEach((sec) => {
+    const slideDin7 = createBaseSlide(
+      'DATA PELAKSANAAN KEGIATAN PENERANGAN HUKUM DAN PENYULUHAN HUKUM',
+      'D.IN.7'
+    );
 
-  slidePenkum.addTable([penkumHeader, ...penkumRows] as any, {
-    x: 0.5,
-    y: 1.75,
-    w: 12.33,
-    colW: [1.6, 1.2, 5.0, 3.0, 1.53],
-    border: { pt: 1, color: '8DC21F' },
-    fontSize: 10,
-    autoPage: true
+    // Header Papan Internal (Logo + Judul Papan) sesuai form D.IN.7
+    slideDin7.addShape(pptx.ShapeType.rect, {
+      x: 0.5,
+      y: 1.72,
+      w: 12.33,
+      h: 0.62,
+      fill: { color: 'FFFFFF' },
+      line: { color: '1B292F', width: 1.25 }
+    });
+
+    if (emblemImageData) {
+      slideDin7.addImage({
+        data: emblemImageData,
+        x: 0.72,
+        y: 1.78,
+        w: 0.48,
+        h: 0.48
+      });
+    }
+
+    slideDin7.addText(sec.boardTitle, {
+      x: 1.4,
+      y: 1.76,
+      w: 10.6,
+      h: 0.54,
+      fontFace: 'Arial',
+      fontSize: 12.5,
+      color: TEXT_DARK,
+      bold: true,
+      align: 'center',
+      valign: 'middle'
+    });
+
+    // Tabel 4 Kolom Triwulan I - IV
+    const headerRow = [1, 2, 3, 4].map((tw) => ({
+      text: `TRIWULAN ${toRoman(tw)}`,
+      options: {
+        bold: true,
+        fill: { color: ACCENT_GREEN },
+        color: '1B292F',
+        align: 'center',
+        valign: 'middle'
+      }
+    }));
+
+    const itemsJenis = penkumList.filter((p) => p.jenis === sec.jenis);
+    const bodyRow = [1, 2, 3, 4].map((tw) => {
+      const twItems = itemsJenis.filter((p) => p.triwulan === tw);
+      const cellText =
+        twItems.length === 0
+          ? '- Nihil -'
+          : twItems
+              .map(
+                (item, idx) =>
+                  `${idx + 1}. Tema Kegiatan: ${(item.tema || []).join('; ')}\n` +
+                  `   Waktu: ${formatTanggalIndonesia(item.tanggal)}\n` +
+                  `   Tempat: ${item.tempat} (Kec. ${item.kecamatan})\n` +
+                  `   Jumlah Peserta: ${formatAngka(item.jumlah_peserta)} Orang`
+              )
+              .join('\n\n');
+
+      return {
+        text: cellText,
+        options: {
+          fill: { color: 'FFFFFF' },
+          color: twItems.length === 0 ? '64748B' : TEXT_DARK,
+          fontSize: 9.5,
+          valign: 'top',
+          italic: twItems.length === 0
+        }
+      };
+    });
+
+    slideDin7.addTable([headerRow, bodyRow] as any, {
+      x: 0.5,
+      y: 2.34,
+      w: 12.33,
+      colW: [3.0825, 3.0825, 3.0825, 3.0825],
+      rowH: [0.38, 4.18],
+      border: { pt: 1, color: '1B292F' },
+      fontSize: 9.5
+    });
+  });
+
+  // ===========================================================================
+  // SLIDE D.IN.8: DATA FOTO DOKUMENTASI KEGIATAN PENKUM & LUHKUM (TERPISAH)
+  // ===========================================================================
+  const allFotoUrls = Array.from(
+    new Set(penkumList.flatMap((p) => (p.foto_urls || []).map((f) => f.url)).filter(Boolean))
+  );
+  const fotoEntries = await Promise.all(
+    allFotoUrls.map(async (url) => [url, await fetchImageWithCandidates(url)] as const)
+  );
+  const fotoImageMap = new Map<string, string | null>(fotoEntries);
+
+  const din8Sections: { jenis: 'Penkum' | 'Luhkum'; boardTitle: string }[] = [
+    { jenis: 'Penkum', boardTitle: 'FOTO DOKUMENTASI KEGIATAN PENERANGAN HUKUM' },
+    { jenis: 'Luhkum', boardTitle: 'FOTO DOKUMENTASI KEGIATAN PENYULUHAN HUKUM' }
+  ];
+
+  din8Sections.forEach((sec) => {
+    const slideDin8 = createBaseSlide(
+      'DATA FOTO DOKUMENTASI KEGIATAN PENERANGAN HUKUM DAN PENYULUHAN HUKUM',
+      'D.IN.8'
+    );
+
+    // Banner Hijau D.IN.8 sesuai template resmi
+    slideDin8.addShape(pptx.ShapeType.rect, {
+      x: 0.5,
+      y: 1.72,
+      w: 12.33,
+      h: 0.62,
+      fill: { color: '76A832' },
+      line: { color: '1B292F', width: 1.25 }
+    });
+
+    if (emblemImageData) {
+      slideDin8.addImage({
+        data: emblemImageData,
+        x: 0.72,
+        y: 1.78,
+        w: 0.48,
+        h: 0.48
+      });
+    }
+
+    slideDin8.addText(sec.boardTitle, {
+      x: 1.4,
+      y: 1.76,
+      w: 10.6,
+      h: 0.54,
+      fontFace: 'Arial',
+      fontSize: 12.5,
+      color: '1B292F',
+      bold: true,
+      align: 'center',
+      valign: 'middle'
+    });
+
+    const colW = 12.33 / 4;
+    const colStartY = 2.34;
+    const subHeaderH = 0.36;
+    const bodyH = 4.2;
+    const itemsJenis = penkumList.filter((p) => p.jenis === sec.jenis);
+
+    [1, 2, 3, 4].forEach((tw, colIdx) => {
+      const colX = 0.5 + colIdx * colW;
+      const twItems = itemsJenis.filter((p) => p.triwulan === tw);
+
+      // Subheader Hijau Muda TRIWULAN I - IV
+      slideDin8.addShape(pptx.ShapeType.rect, {
+        x: colX,
+        y: colStartY,
+        w: colW,
+        h: subHeaderH,
+        fill: { color: '9AC757' },
+        line: { color: '1B292F', width: 1 }
+      });
+      slideDin8.addText(`TRIWULAN ${toRoman(tw)}`, {
+        x: colX,
+        y: colStartY,
+        w: colW,
+        h: subHeaderH,
+        fontFace: 'Arial',
+        fontSize: 10,
+        color: '1B292F',
+        bold: true,
+        align: 'center',
+        valign: 'middle'
+      });
+
+      // Kotak Isi Kolom Putih
+      slideDin8.addShape(pptx.ShapeType.rect, {
+        x: colX,
+        y: colStartY + subHeaderH,
+        w: colW,
+        h: bodyH,
+        fill: { color: 'FFFFFF' },
+        line: { color: '1B292F', width: 1 }
+      });
+
+      if (twItems.length === 0) {
+        slideDin8.addText('- Belum ada dokumentasi -', {
+          x: colX + 0.1,
+          y: colStartY + subHeaderH + 0.25,
+          w: colW - 0.2,
+          h: 0.4,
+          fontFace: 'Arial',
+          fontSize: 9,
+          color: '64748B',
+          italic: true,
+          align: 'center'
+        });
+        return;
+      }
+
+      const maxCards = Math.min(twItems.length, 2);
+      const cardGap = 0.12;
+      const cardPad = 0.12;
+      const cardW = colW - cardPad * 2;
+      const cardH = (bodyH - cardPad * 2 - (maxCards - 1) * cardGap) / maxCards;
+
+      twItems.slice(0, maxCards).forEach((item, idx) => {
+        const cardX = colX + cardPad;
+        const cardY = colStartY + subHeaderH + cardPad + idx * (cardH + cardGap);
+        const fotos = item.foto_urls || [];
+        const firstFoto = fotos[0];
+        const imgData = firstFoto ? fotoImageMap.get(firstFoto.url) : null;
+        const ketText =
+          fotos
+            .map((f) => f.keterangan)
+            .filter(Boolean)
+            .join(' · ') ||
+          `${(item.tema || []).join('; ')} (${item.tempat})`;
+
+        // Frame luar kartu kegiatan
+        slideDin8.addShape(pptx.ShapeType.rect, {
+          x: cardX,
+          y: cardY,
+          w: cardW,
+          h: cardH,
+          fill: { color: 'FFFFFF' },
+          line: { color: '76A832', width: 1 }
+        });
+
+        // Header "Kegiatan I"
+        const headH = 0.28;
+        slideDin8.addShape(pptx.ShapeType.rect, {
+          x: cardX,
+          y: cardY,
+          w: cardW,
+          h: headH,
+          fill: { color: ROW_LIGHT_GREEN },
+          line: { color: '76A832', width: 0.75 }
+        });
+        slideDin8.addText(`Kegiatan ${toRoman(idx + 1)}`, {
+          x: cardX,
+          y: cardY,
+          w: cardW,
+          h: headH,
+          fontFace: 'Arial',
+          fontSize: 9,
+          color: '1B292F',
+          bold: true,
+          align: 'center',
+          valign: 'middle'
+        });
+
+        // Kotak Bawah "Keterangan"
+        const ketH = 0.56;
+        const imgAreaY = cardY + headH + 0.05;
+        const imgAreaH = Math.max(0.5, cardH - headH - ketH - 0.1);
+
+        if (imgData) {
+          slideDin8.addImage({
+            data: imgData,
+            x: cardX + 0.08,
+            y: imgAreaY,
+            w: cardW - 0.16,
+            h: imgAreaH
+          });
+        } else {
+          slideDin8.addShape(pptx.ShapeType.rect, {
+            x: cardX + 0.08,
+            y: imgAreaY,
+            w: cardW - 0.16,
+            h: imgAreaH,
+            fill: { color: 'F1F5F9' },
+            line: { color: 'CBD5E1', width: 0.75 }
+          });
+          slideDin8.addText(
+            firstFoto ? 'Foto/Video Dokumentasi Terlampir' : 'Belum ada foto kegiatan',
+            {
+              x: cardX + 0.12,
+              y: imgAreaY,
+              w: cardW - 0.24,
+              h: imgAreaH,
+              fontFace: 'Arial',
+              fontSize: 8,
+              color: '475569',
+              align: 'center',
+              valign: 'middle'
+            }
+          );
+        }
+
+        // Keterangan bar
+        const ketY = cardY + cardH - ketH;
+        slideDin8.addShape(pptx.ShapeType.rect, {
+          x: cardX,
+          y: ketY,
+          w: cardW,
+          h: ketH,
+          fill: { color: 'FFFFFF' },
+          line: { color: '76A832', width: 0.75 }
+        });
+        slideDin8.addText(`Keterangan: ${ketText}`, {
+          x: cardX + 0.06,
+          y: ketY + 0.02,
+          w: cardW - 0.12,
+          h: ketH - 0.04,
+          fontFace: 'Arial',
+          fontSize: 7.5,
+          color: TEXT_DARK,
+          align: 'center',
+          valign: 'middle'
+        });
+      });
+    });
   });
 
   // ===========================================================================

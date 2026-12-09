@@ -17,7 +17,8 @@ export interface FullReportSections {
   ringkasan: boolean;
   peta: boolean;
   bidangList: BidangIntelijen[];
-  penkum: boolean;
+  din7: boolean;
+  din8: boolean;
   perkara: boolean;
 }
 
@@ -32,6 +33,7 @@ interface PrintA4ModalProps {
   isOpen: boolean;
   activeTab: string;
   selectedBidang: BidangIntelijen;
+  penkumSlide?: 'D.IN.7' | 'D.IN.8';
   defaultOrientation: PrintOrientation;
   isExportingPptx?: boolean;
   onClose: () => void;
@@ -43,7 +45,7 @@ const TAB_LABELS: Record<string, { kode: string; nama: string }> = {
   dashboard: { kode: 'D.IN.1–D.IN.11', nama: 'Ringkasan Papan Data Intelijen' },
   'tabel-bidang': { kode: 'D.IN.1–D.IN.6', nama: 'Tabel SIADIBIBAM Bidang Aktif' },
   peta: { kode: 'D.IN.2–D.IN.6', nama: 'Peta Sebaran Wilayah & Sektor Tabanan' },
-  penkum: { kode: 'D.IN.7–D.IN.8', nama: 'Penerangan & Penyuluhan Hukum' },
+  penkum: { kode: 'D.IN.7 / D.IN.8', nama: 'Pelaksanaan & Foto Dokumentasi Penkum/Luhkum' },
   'grafik-penkum': { kode: 'D.IN.9', nama: 'Grafik Target vs Realisasi Penkum' },
   'grafik-perkara': { kode: 'D.IN.11', nama: 'Grafik Summary Perkara 5 Tahun' }
 };
@@ -52,6 +54,7 @@ export const PrintA4Modal: React.FC<PrintA4ModalProps> = ({
   isOpen,
   activeTab,
   selectedBidang,
+  penkumSlide = 'D.IN.7',
   defaultOrientation,
   isExportingPptx = false,
   onClose,
@@ -67,7 +70,8 @@ export const PrintA4Modal: React.FC<PrintA4ModalProps> = ({
     ringkasan: true,
     peta: true,
     bidangList: allBidang,
-    penkum: true,
+    din7: true,
+    din8: true,
     perkara: true
   });
 
@@ -182,7 +186,11 @@ export const PrintA4Modal: React.FC<PrintA4ModalProps> = ({
                 <div>
                   <div className="font-bold">Slide Halaman Aktif</div>
                   <div className="text-[10.5px] text-slate-400 mt-0.5 leading-snug">
-                    {activeInfo.kode} · {activeTab === 'tabel-bidang' ? BIDANG_CONFIG[selectedBidang].kodeSlide : activeInfo.nama}
+                    {activeTab === 'tabel-bidang'
+                      ? `${BIDANG_CONFIG[selectedBidang].kodeSlide} · ${activeInfo.nama}`
+                      : activeTab === 'penkum'
+                        ? `${penkumSlide} · ${penkumSlide === 'D.IN.7' ? 'Data Pelaksanaan Penkum & Luhkum' : 'Foto Dokumentasi Penkum & Luhkum'}`
+                        : `${activeInfo.kode} · ${activeInfo.nama}`}
                   </div>
                 </div>
               </button>
@@ -295,15 +303,28 @@ export const PrintA4Modal: React.FC<PrintA4ModalProps> = ({
 
                 <button
                   type="button"
-                  onClick={() => setSections((p) => ({ ...p, penkum: !p.penkum }))}
+                  onClick={() => setSections((p) => ({ ...p, din7: !p.din7 }))}
                   className="flex items-center gap-2 text-left py-1 px-2 rounded bg-[#202D34] border border-[#374853]"
                 >
-                  {sections.penkum ? (
+                  {sections.din7 ? (
                     <CheckSquare className="w-3.5 h-3.5 text-[#8DC21F] shrink-0" />
                   ) : (
                     <Square className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                   )}
-                  <span>Penkum & Luhkum</span>
+                  <span>D.IN.7 · Pelaksanaan Penkum & Luhkum</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setSections((p) => ({ ...p, din8: !p.din8 }))}
+                  className="flex items-center gap-2 text-left py-1 px-2 rounded bg-[#202D34] border border-[#374853]"
+                >
+                  {sections.din8 ? (
+                    <CheckSquare className="w-3.5 h-3.5 text-[#8DC21F] shrink-0" />
+                  ) : (
+                    <Square className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                  )}
+                  <span>D.IN.8 · Foto Dokumentasi Penkum & Luhkum</span>
                 </button>
 
                 <button

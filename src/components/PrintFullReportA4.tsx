@@ -16,10 +16,11 @@ import {
   PETA_BIDANG_LIST,
   SEKTOREN_CONFIG
 } from '../config/symbols.config';
-import { formatTanggalIndonesia, formatAngka, getTriwulan } from '../utils/formatters';
+import { formatTanggalIndonesia, getTriwulan } from '../utils/formatters';
 import { PrintHeaderA4 } from './PrintHeaderA4';
 import { FullReportSections, PrintOrientation } from './PrintA4Modal';
 import TabananSingleSlidePrint from './TabananSingleSlidePrint';
+import { PenkumDin7Board, PenkumDin8Board } from './PenkumBoards';
 
 const KECAMATAN_MAP_HOTSPOTS: Record<KecamatanTabanan, { x: number; y: number }> = {
   Pupuan: { x: 33, y: 25 },
@@ -423,85 +424,35 @@ export const PrintFullReportA4: React.FC<PrintFullReportA4Props> = ({
         );
       })}
 
-      {/* 3. PENERANGAN DAN PENYULUHAN HUKUM */}
-      {sections.penkum && (
+      {/* 3A. D.IN.7 — DATA PELAKSANAAN KEGIATAN PENERANGAN DAN PENYULUHAN HUKUM */}
+      {sections.din7 && (
         <section className={nextPageBreakClass()}>
           {includeKop && (
             <PrintHeaderA4
-              judulDokumen="REKAPITULASI PENERANGAN DAN PENYULUHAN HUKUM (PENKUM / LUHKUM)"
-              kodeSlide="SLIDE D.IN.7 – D.IN.8"
+              judulDokumen="DATA PELAKSANAAN KEGIATAN PENERANGAN HUKUM DAN PENYULUHAN HUKUM"
+              kodeSlide="SLIDE D.IN.7"
               subJudul="Program Pembinaan Masyarakat Taat Hukum, Jaksa Masuk Sekolah (JMS), dan Jaksa Menyapa se-Kabupaten Tabanan"
               orientasi={orientation}
             />
           )}
 
-          <table className="w-full border-collapse border border-slate-500 text-[10.5px]">
-            <thead>
-              <tr className="bg-[#8DC21F] text-[#1B292F] font-extrabold">
-                <th className="border border-slate-600 px-2 py-2 text-center w-9">NO</th>
-                <th className="border border-slate-600 px-2 py-2 text-center w-16">TW</th>
-                <th className="border border-slate-600 px-2 py-2 text-center w-24">JENIS</th>
-                <th className="border border-slate-600 px-2.5 py-2 text-left">TEMA / MATERI HUKUM</th>
-                <th className="border border-slate-600 px-2.5 py-2 text-left w-44">LOKASI & TANGGAL</th>
-                <th className="border border-slate-600 px-2 py-2 text-center w-20">PESERTA</th>
-              </tr>
-            </thead>
-            <tbody>
-              {penkumList.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="border border-slate-400 py-6 text-center text-slate-500 italic">
-                    Belum ada data Penerangan dan Penyuluhan Hukum.
-                  </td>
-                </tr>
-              ) : (
-                [...penkumList]
-                  .sort((a, b) => a.triwulan - b.triwulan)
-                  .map((item, idx) => (
-                    <tr
-                      key={item.id}
-                      className={`${idx % 2 === 0 ? 'bg-[#DCE9D0]' : 'bg-white'} print-avoid-break`}
-                    >
-                      <td className="border border-slate-400 px-2 py-1.5 text-center font-mono font-bold align-top">
-                        {idx + 1}
-                      </td>
-                      <td className="border border-slate-400 px-2 py-1.5 text-center font-mono font-bold align-top">
-                        TW {item.triwulan}
-                      </td>
-                      <td className="border border-slate-400 px-2 py-1.5 text-center font-bold align-top">
-                        {item.jenis === 'Penkum' ? 'Penkum' : 'Luhkum'}
-                      </td>
-                      <td className="border border-slate-400 px-2.5 py-1.5 align-top">
-                        {(item.tema || []).map((t, tIdx) => (
-                          <p key={tIdx} className="font-medium text-slate-900">
-                            {item.tema.length > 1 ? `• ${t}` : t}
-                          </p>
-                        ))}
-                      </td>
-                      <td className="border border-slate-400 px-2.5 py-1.5 align-top text-[10px]">
-                        <div className="font-semibold text-slate-900">{item.tempat}</div>
-                        <div className="text-slate-700">Kec. {item.kecamatan}</div>
-                        <div className="font-mono text-slate-700 mt-0.5">
-                          {formatTanggalIndonesia(item.tanggal)}
-                        </div>
-                      </td>
-                      <td className="border border-slate-400 px-2 py-1.5 text-center font-mono font-bold align-top">
-                        {formatAngka(item.jumlah_peserta)} Org
-                      </td>
-                    </tr>
-                  ))
-              )}
-              {penkumList.length > 0 && (
-                <tr className="bg-slate-100 font-bold">
-                  <td colSpan={5} className="border border-slate-400 px-2.5 py-1.5 text-right uppercase">
-                    Total Peserta Terjangkau ({penkumList.length} Kegiatan)
-                  </td>
-                  <td className="border border-slate-400 px-2 py-1.5 text-center font-mono">
-                    {formatAngka(penkumList.reduce((sum, p) => sum + p.jumlah_peserta, 0))} Org
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+          <PenkumDin7Board penkumList={penkumList} printOnly />
+        </section>
+      )}
+
+      {/* 3B. D.IN.8 — DATA FOTO DOKUMENTASI KEGIATAN PENERANGAN DAN PENYULUHAN HUKUM */}
+      {sections.din8 && (
+        <section className={nextPageBreakClass()}>
+          {includeKop && (
+            <PrintHeaderA4
+              judulDokumen="DATA FOTO DOKUMENTASI KEGIATAN PENERANGAN HUKUM DAN PENYULUHAN HUKUM"
+              kodeSlide="SLIDE D.IN.8"
+              subJudul="Dokumentasi Foto/Video Kegiatan Penerangan Hukum dan Penyuluhan Hukum per Triwulan (I–IV)"
+              orientasi={orientation}
+            />
+          )}
+
+          <PenkumDin8Board penkumList={penkumList} printOnly />
         </section>
       )}
 
